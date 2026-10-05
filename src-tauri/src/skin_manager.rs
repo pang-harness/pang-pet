@@ -207,6 +207,15 @@ pub enum AnimationConfig {
     Sprite(SpriteAnimation),
 }
 
+#[derive(Debug, Clone, Deserialize)]
+struct OpenPetsSourceAnimation {
+    row: u32,
+    frames: u32,
+    fps: f64,
+    #[serde(default, rename = "loop")]
+    should_loop: Option<bool>,
+}
+
 /// 皮肤元数据（pet.json）
 ///
 /// 兼容三种格式：
@@ -328,6 +337,108 @@ fn infer_frame_height(img_h: u32, frame_w: u32, frames_per_row: u32) -> u32 {
     img_h / frames_per_row.max(1)
 }
 
+fn openpets_source_animation_to_pang(
+    source: OpenPetsSourceAnimation,
+    version: OpenPetsSpriteVersion,
+) -> Option<AnimationConfig> {
+    if source.frames == 0 || source.frames > 8 || source.row >= version.rows() {
+        return None;
+    }
+    let first = source.row.checked_mul(8)?;
+    let end = first.checked_add(source.frames)?;
+    if end > version.rows().checked_mul(8)? {
+        return None;
+    }
+
+    Some(AnimationConfig::Sprite(SpriteAnimation {
+        frames: (first..end).collect(),
+        fps: source.fps,
+        repeat: if source.should_loop.unwrap_or(true) {
+            "loop".to_string()
+        } else {
+            "once".to_string()
+        },
+    }))
+}
+
+fn parse_openpets_source_animations(
+    value: &serde_json::Value,
+    version: OpenPetsSpriteVersion,
+) -> Option<BTreeMap<String, AnimationConfig>> {
+    let animations = value.get("animations")?.as_object()?;
+    let mut source_map = BTreeMap::new();
+    for (name, raw_animation) in animations {
+        let Ok(source) = serde_json::from_value::<OpenPetsSourceAnimation>(raw_animation.clone())
+        else {
+            continue;
+        };
+        if let Some(animation) = openpets_source_animation_to_pang(source, version) {
+            source_map.insert(name.clone(), animation);
+        }
+    }
+    if source_map.is_empty() {
+        return None;
+    }
+
+    Some(map_openpets_source_animations(version, source_map))
+}
+
+fn map_openpets_source_animations(
+    version: OpenPetsSpriteVersion,
+    source_map: BTreeMap<String, AnimationConfig>,
+) -> BTreeMap<String, AnimationConfig> {
+    let fallback = generate_openpets_animations(version);
+    let mut mapped = source_map.clone();
+    let aliases = [
+        ("idle", "idle"),
+        ("waving", "waving"),
+        ("listening", "waiting"),
+        ("sleepy", "waiting"),
+        ("thinking", "review"),
+        ("speaking", "running"),
+        ("walking", "running"),
+        ("happy", "jumping"),
+        ("success", "jumping"),
+        ("error", "failed"),
+    ];
+
+    for (reaction, openpets_name) in aliases {
+        if mapped.contains_key(reaction) {
+            continue;
+        }
+        if let Some(animation) = source_map
+            .get(openpets_name)
+            .or_else(|| fallback.get(reaction))
+            .cloned()
+        {
+            mapped.insert(reaction.to_string(), animation);
+        }
+    }
+
+    mapped
+}
+
+fn prepare_manifest_for_pang(
+    value: &mut serde_json::Value,
+) -> Result<
+    (
+        Option<OpenPetsSpriteVersion>,
+        Option<BTreeMap<String, AnimationConfig>>,
+    ),
+    String,
+> {
+    let openpets_version = detect_openpets_version(value)?;
+    let openpets_animations =
+        openpets_version.and_then(|version| parse_openpets_source_animations(value, version));
+    if openpets_version.is_some() {
+        if let Some(object) = value.as_object_mut() {
+            object.remove("animations");
+        }
+    }
+
+    Ok((openpets_version, openpets_animations))
+}
+
 /// 前端友好的皮肤列表条目
 #[derive(Debug, Clone, Serialize)]
 pub struct SkinInfo {
@@ -445,10 +556,25 @@ impl SkinManager {
                             continue;
                         }
                     };
-                    let skin: PetSkinJson = match serde_json::from_str(&content) {
-                        Ok(s) => s,
+                    let mut raw_value: serde_json::Value = match serde_json::from_str(&content) {
+                        Ok(value) => value,
                         Err(e) => {
                             crate::plog!("[skin] 解析 pet.json 失败 {}: {}", pet_json.display(), e);
+                            continue;
+                        }
+                    };
+                    if let Err(e) = prepare_manifest_for_pang(&mut raw_value) {
+                        crate::plog!("[skin] 解析 pet.json 失败 {}: {}", pet_json.display(), e);
+                        continue;
+                    }
+                    let skin: PetSkinJson = match serde_json::from_value(raw_value) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            crate::plog!(
+                                "[skin] 解析 pet.json 字段失败 {}: {}",
+                                pet_json.display(),
+                                e
+                            );
                             continue;
                         }
                     };
@@ -500,13 +626,13 @@ impl SkinManager {
         let pet_json = path.join("pet.json");
         let content =
             fs::read_to_string(&pet_json).map_err(|e| format!("读取 pet.json 失败: {e}"))?;
-        let raw_value: serde_json::Value =
+        let mut raw_value: serde_json::Value =
             serde_json::from_str(&content).map_err(|e| format!("解析 pet.json 失败: {e}"))?;
-        let openpets_version = detect_openpets_version(&raw_value)?;
+        let (openpets_version, openpets_animations) = prepare_manifest_for_pang(&mut raw_value)?;
         let skin_raw: PetSkinJson =
             serde_json::from_value(raw_value).map_err(|e| format!("解析皮肤字段失败: {e}"))?;
 
-        Self::finalize_skin(skin_raw, &path, openpets_version)
+        Self::finalize_skin(skin_raw, &path, openpets_version, openpets_animations)
     }
 
     /// 从 state.json 恢复上次选中的皮肤。
@@ -532,6 +658,7 @@ impl SkinManager {
         mut skin: PetSkinJson,
         skin_dir: &Path,
         openpets_version: Option<OpenPetsSpriteVersion>,
+        openpets_animations: Option<BTreeMap<String, AnimationConfig>>,
     ) -> Result<PetSkinJson, String> {
         // name 回退
         if skin.name.is_empty() {
@@ -568,8 +695,8 @@ impl SkinManager {
             skin.frame_w = Some(192);
             skin.frame_h = Some(208);
             skin.frames_per_row = Some(8);
-            // OpenPets 的 pet.json 不定义 animations；动画行由宿主规范提供。
-            skin.animations = generate_openpets_animations(version);
+            skin.animations =
+                openpets_animations.unwrap_or_else(|| generate_openpets_animations(version));
             return Ok(skin);
         }
 
@@ -757,7 +884,8 @@ fn generate_openpets_animations(
     map.insert("listening".into(), waiting.clone());
     map.insert("sleepy".into(), waiting);
     map.insert("thinking".into(), review);
-    map.insert("speaking".into(), running);
+    map.insert("speaking".into(), running.clone());
+    map.insert("walking".into(), running);
     map.insert("happy".into(), jumping.clone());
     map.insert("success".into(), jumping);
     map.insert("error".into(), failed);
@@ -923,6 +1051,73 @@ mod tests {
         assert_eq!(
             sprite(&skin.animations["thinking"]).frames,
             vec![64, 65, 66, 67, 68, 69]
+        );
+    }
+
+    #[test]
+    fn loads_openpets_v1_with_source_animation_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let pets_root = dir.path().join("pets");
+        let skin_dir = pets_root.join("custom").join("tom-lizard");
+        fs::create_dir_all(&skin_dir).unwrap();
+        fs::write(
+            skin_dir.join("pet.json"),
+            r#"{
+                "id":"tom-lizard",
+                "displayName":"Tom Lizard",
+                "description":"A cheerful green clay-toy lizard pet.",
+                "spritesheetPath":"spritesheet.webp",
+                "frame":{"width":192,"height":208},
+                "sheet":{"columns":8,"rows":9,"width":1536,"height":1872},
+                "defaultScale":0.8,
+                "animations":{
+                    "idle":{"row":0,"frames":6,"fps":6,"loop":true},
+                    "running-right":{"row":1,"frames":8,"fps":10,"loop":true},
+                    "running-left":{"row":2,"frames":8,"fps":10,"loop":true},
+                    "waving":{"row":3,"frames":4,"fps":8,"loop":false},
+                    "jumping":{"row":4,"frames":5,"fps":10,"loop":false},
+                    "failed":{"row":5,"frames":8,"fps":8,"loop":false},
+                    "waiting":{"row":6,"frames":6,"fps":6,"loop":true},
+                    "running":{"row":7,"frames":6,"fps":10,"loop":true},
+                    "review":{"row":8,"frames":6,"fps":6,"loop":false}
+                }
+            }"#,
+        )
+        .unwrap();
+        write_vp8l(&skin_dir.join("spritesheet.webp"), 1536, 1872);
+
+        let manager = SkinManager::new(pets_root);
+        assert_eq!(manager.list_skins()[0].id, "tom-lizard");
+
+        let skin = manager.load_skin("tom-lizard").unwrap();
+        assert_eq!(skin.name, "Tom Lizard");
+        assert_eq!(skin.sprite_version_number, None);
+        assert_eq!(skin.frame_w, Some(192));
+        assert_eq!(skin.frame_h, Some(208));
+        assert_eq!(skin.frames_per_row, Some(8));
+        assert_eq!(
+            sprite(&skin.animations["idle"]).frames,
+            vec![0, 1, 2, 3, 4, 5]
+        );
+        assert_eq!(
+            sprite(&skin.animations["waving"]).frames,
+            vec![24, 25, 26, 27]
+        );
+        assert_eq!(sprite(&skin.animations["waving"]).fps, 8.0);
+        assert_eq!(sprite(&skin.animations["waving"]).repeat, "once");
+        assert_eq!(
+            sprite(&skin.animations["walking"]).frames,
+            vec![56, 57, 58, 59, 60, 61]
+        );
+        assert_eq!(sprite(&skin.animations["walking"]).fps, 10.0);
+        assert_eq!(
+            sprite(&skin.animations["thinking"]).frames,
+            vec![64, 65, 66, 67, 68, 69]
+        );
+        assert_eq!(sprite(&skin.animations["thinking"]).repeat, "once");
+        assert_eq!(
+            sprite(&skin.animations["running-right"]).frames,
+            vec![8, 9, 10, 11, 12, 13, 14, 15]
         );
     }
 

@@ -67,6 +67,12 @@ npm run tauri -- dev
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
+也可以直接一条命令启动（含路径与 PATH）：
+
+```bash
+cd /你的项目路径/pang/pet && PATH="$HOME/.cargo/bin:$PATH" npm run tauri dev
+```
+
 ### 编译与打包
 
 构建前端、编译 Rust 并生成桌面安装包：
@@ -83,8 +89,7 @@ npm run tauri -- build --verbose
 
 macOS 默认构建产物位于：
 
-- 应用：`src-tauri/target/release/bundle/macos/Pang Pet.app`
-- Apple Silicon 安装包：`src-tauri/target/release/bundle/dmg/Pang Pet_0.1.1_aarch64.dmg`
+- Apple Silicon 安装包：`src-tauri/target/release/bundle/dmg/Pang Pet_0.1.4_aarch64.dmg`
 
 ### 构建速度与产物体积
 

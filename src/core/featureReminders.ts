@@ -34,7 +34,7 @@ export const FEATURE_REMINDERS: FeatureReminder[] = [
       "工具调用按类型成卡片：命令、改动、读取、搜索",
       "改动卡片直接标出新增 / 删除行",
     ],
-    version: "0.1.1",
+    version: "0.1.2",
   },
   {
     id: "2026-10-03-permission",
@@ -43,7 +43,7 @@ export const FEATURE_REMINDERS: FeatureReminder[] = [
       "Agent 请求授权时弹出确认卡片",
       "不回应会超时自动拒绝，任务不会卡住",
     ],
-    version: "0.1.1",
+    version: "0.1.2",
   },
   {
     id: "2026-10-03-multi-monitor",
@@ -52,7 +52,43 @@ export const FEATURE_REMINDERS: FeatureReminder[] = [
       "漫游时可以走过屏幕之间的接缝",
       "各屏 Dock / 任务栏高度不同也能正确落脚",
     ],
-    version: "0.1.1",
+    version: "0.1.2",
+  },
+  {
+    id: "2026-10-05-terminal",
+    title: "桌宠里也能敲命令",
+    bullets: [
+      "右键菜单打开终端面板，直接在桌宠里运行命令",
+      "支持常用命令快速执行，不用切到终端 App",
+    ],
+    version: "0.1.4",
+  },
+  {
+    id: "2026-10-05-drag-install",
+    title: "拖一下就装新皮肤",
+    bullets: [
+      "把皮肤 ZIP 包拖到桌宠身上，自动安装",
+      "装完立刻切换，不用手动找目录放文件",
+    ],
+    version: "0.1.4",
+  },
+  {
+    id: "2026-10-05-tts-parallel",
+    title: "说话更顺了",
+    bullets: [
+      "TTS 并行合成，句间不再有明显停顿",
+      "长回答边说边合成，整体更流畅",
+    ],
+    version: "0.1.4",
+  },
+  {
+    id: "2026-10-05-permission-v2",
+    title: "授权更省心",
+    bullets: [
+      "授权弹窗支持「本次放行 / 始终允许 / 拒绝」三级选择",
+      "审批模式改到工具栏下拉菜单，聊天区更清爽",
+    ],
+    version: "0.1.4",
   },
 ];
 
