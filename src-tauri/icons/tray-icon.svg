@@ -1,0 +1,17 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Pang 托盘图标：加粗放大的横向椭圆环脸 + 左下层叠弧 + 实心圆眼，纯白透明底（icon_as_template 自适应明暗菜单栏） -->
+  <defs>
+    <mask id="hideInner">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <ellipse cx="520" cy="470" rx="494" ry="414" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g fill="none" stroke="#FFFFFF">
+    <ellipse cx="452" cy="528" rx="404" ry="322" stroke-width="96" mask="url(#hideInner)"/>
+    <ellipse cx="520" cy="470" rx="430" ry="350" stroke-width="128"/>
+  </g>
+
+  <circle cx="388" cy="470" r="108" fill="#FFFFFF"/>
+  <circle cx="652" cy="470" r="108" fill="#FFFFFF"/>
+</svg>

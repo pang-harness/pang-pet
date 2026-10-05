@@ -1,0 +1,123 @@
+/**
+ * 版本更新亮点提示（What's New）
+ *
+ * 一次性提示：用户点过「知道了」后把该条 id 写入本地水位，之后不再重复打扰。
+ * 采用「纯读 + 显式记录」两步：
+ *   - 读取：`nextUnseenReminder()` 只做挑选，不写存储，可以在渲染阶段安全调用；
+ *   - 记录：`markReminderSeen()` 在用户确认后写入。
+ * 这样即使写入失败（隐私模式 / 配额），后果也只是下次再提示一次，不会丢数据。
+ *
+ * 存储只依赖 `getItem` / `setItem`，便于单测注入假实现。
+ */
+
+export interface FeatureReminder {
+  /** 稳定 id：一旦发布不可复用，它就是「已读水位」的键。 */
+  id: string;
+  title: string;
+  /** 亮点条目，建议 2-3 条短句。 */
+  bullets: string[];
+  /** 该亮点对应的版本号；仅用于展示，不参与是否展示的判断。 */
+  version?: string;
+}
+
+/**
+ * 亮点清单（新的写在后面，用户按发布顺序逐条看到）。
+ *
+ * 只登记「用户能感知」的变更，内部重构不在此列。
+ */
+export const FEATURE_REMINDERS: FeatureReminder[] = [
+  {
+    id: "2026-10-03-agent-trace",
+    title: "执行过程看得见了",
+    bullets: [
+      "对话里按「轮次 / 步骤」展开 ACP 执行轨迹",
+      "工具调用按类型成卡片：命令、改动、读取、搜索",
+      "改动卡片直接标出新增 / 删除行",
+    ],
+    version: "0.1.1",
+  },
+  {
+    id: "2026-10-03-permission",
+    title: "敏感操作先问你",
+    bullets: [
+      "Agent 请求授权时弹出确认卡片",
+      "不回应会超时自动拒绝，任务不会卡住",
+    ],
+    version: "0.1.1",
+  },
+  {
+    id: "2026-10-03-multi-monitor",
+    title: "多显示器也能溜达",
+    bullets: [
+      "漫游时可以走过屏幕之间的接缝",
+      "各屏 Dock / 任务栏高度不同也能正确落脚",
+    ],
+    version: "0.1.1",
+  },
+];
+
+export const SEEN_REMINDERS_KEY = "pang.seen-feature-reminders";
+
+/** 已读水位最多保留的 id 数量，避免长期使用后无限增长。 */
+export const MAX_SEEN_REMINDERS = 50;
+
+/** 只用到这两个方法，便于测试注入与私有模式降级。 */
+export interface ReminderStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
+}
+
+/**
+ * 取可用的 localStorage；无法写入时返回 null（隐私模式、配额用尽等）。
+ *
+ * 用一次探测写入判断可用性，避免之后每次写入都抛异常刷日志。
+ */
+export function resolveStorage(): ReminderStorage | null {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return null;
+    const probeKey = "__pang_storage_probe__";
+    storage.setItem(probeKey, "1");
+    storage.removeItem(probeKey);
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取已读 id 列表；内容损坏时按「未读过」处理，而不是抛错。 */
+export function readSeenReminderIds(storage: ReminderStorage | null): string[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(SEEN_REMINDERS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((value): value is string => typeof value === "string" && value.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** 记录一条已读；重复记录幂等，超出上限时丢弃最旧的 id。 */
+export function markReminderSeen(storage: ReminderStorage | null, id: string): string[] {
+  const seen = readSeenReminderIds(storage);
+  if (seen.includes(id)) return seen;
+  const next = [...seen, id].slice(-MAX_SEEN_REMINDERS);
+  try {
+    storage?.setItem(SEEN_REMINDERS_KEY, JSON.stringify(next));
+  } catch {
+    // 写失败只影响「下次是否再提示」，不影响本次使用。
+  }
+  return next;
+}
+
+/** 按发布顺序挑出第一条未读；全部读过返回 null。 */
+export function nextUnseenReminder(
+  reminders: FeatureReminder[] = FEATURE_REMINDERS,
+  seenIds: string[] = [],
+): FeatureReminder | null {
+  const seen = new Set(seenIds);
+  return reminders.find((reminder) => !seen.has(reminder.id)) ?? null;
+}

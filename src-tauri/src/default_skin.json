@@ -1,0 +1,19 @@
+{
+  "id": "default",
+  "name": "蓝胖子",
+  "version": "1.0.0",
+  "type": "css",
+  "author": "Pang",
+  "description": "默认 CSS 绘制的蓝色桌宠",
+  "animations": {
+    "idle":     { "class": "idle" },
+    "happy":    { "class": "happy" },
+    "sleepy":   { "class": "sleepy" },
+    "waving":   { "class": "wave" },
+    "thinking": { "class": "idle" },
+    "listening":{ "class": "idle" },
+    "speaking": { "class": "happy" },
+    "success":  { "class": "happy" },
+    "error":    { "class": "idle" }
+  }
+}

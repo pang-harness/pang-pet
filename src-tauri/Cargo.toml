@@ -1,0 +1,65 @@
+[package]
+name = "pet"
+version = "0.1.4"
+description = "Pang Pet - A cute desktop pet"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "tauri_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.15"
+sherpa-onnx = "1.13"
+anyhow = "1"
+# 与 tauri 2.12 内部使用的 reqwest 保持同版本，避免 0.12 / 0.13 两份并存重复编译。
+# 注意：reqwest 0.13 起 `rustls-tls` 改名，且默认 provider 换成了 aws-lc-rs——
+# 那会连带 aws-lc-sys（需要 cmake + C 编译器），编译开销比省下的还大。
+# 所以这里用 rustls-no-provider，改由下面的 rustls 依赖显式指定 ring provider。
+reqwest = { version = "0.13", features = ["blocking", "rustls-no-provider"], default-features = false }
+
+# 仅为指定 TLS provider（ring），代码中不直接使用；须与 reqwest 内部依赖的
+# rustls 同版本才能生效（当前锁定 0.23.x，与 webrtc 共用）。
+rustls = { version = "0.23", features = ["ring", "std", "tls12"], default-features = false }
+bzip2 = "0.4"
+tar = "0.4"
+sha2 = "0.10"
+pinyin = "0.10"
+tempfile = "3"
+webrtc = "0.11"
+uuid = { version = "1", features = ["v4"] }
+mime_guess = "2"
+bytes = "1"
+tokio = { version = "1", features = ["sync", "rt", "process", "io-util", "net", "time"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+base64 = "0.22"
+which = "7"
+chrono = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+# 开发构建：只保留 panic 回溯所需的行表，不生成完整调试信息。
+# 实测 libtauri_app_lib.so 由 406MB 降到 122MB（-70%），tauri dev 链接与启动明显变快。
+# 需要完整符号调试时临时覆盖：cargo build --config 'profile.dev.debug="full"'
+[profile.dev]
+opt-level = 0
+debug = "line-tables-only"
+
+# 发布构建：追求体积与运行速度，编译慢是可接受的（只在出包时走这个 profile）。
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

@@ -1,0 +1,182 @@
+/* 传送门 — 仅保留业务专属样式，通用控件取自 pang-ui.css */
+.lan-transfer {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--pang-gap, 12px);
+  padding: var(--pang-pad, 16px);
+  overflow-y: auto;
+  background: var(--pang-surface);
+  color: var(--pang-text);
+}
+
+/* 接收状态 */
+.lan-receiver-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lan-status-text {
+  font-size: 13px;
+  color: var(--pang-muted);
+}
+
+/* 长路径在最小窗口下也不能撑破布局 */
+.lan-save-dir {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pang-subtle);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.lan-save-dir span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lan-receiver-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 设备列表：受最小窗口高度限制，超出后内部滚动 */
+.lan-device-list {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.lan-device-icon {
+  color: var(--pang-muted);
+  flex-shrink: 0;
+}
+
+/* 发送区 */
+.lan-send-form {
+  display: flex;
+  gap: 8px;
+}
+
+.lan-send-form .pang-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 供屏幕阅读器使用的隐藏标签 */
+.lan-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 通知 */
+.lan-notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lan-notification {
+  animation: lanNotifIn 0.25s ease;
+}
+
+.lan-notification.info {
+  background: var(--pang-accent-soft);
+  color: var(--pang-accent);
+  border-color: var(--pang-accent-border);
+}
+
+.lan-notification.error {
+  background: var(--pang-danger-soft);
+  color: var(--pang-danger);
+  border-color: var(--pang-danger-border);
+}
+
+@keyframes lanNotifIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lan-notification { animation: none; }
+}
+
+/* 自动接受开关的激活态 */
+.pang-btn.small.active-toggle {
+  background: var(--pang-success-soft, #e6f4ea);
+  border-color: var(--pang-success-border, #b7e1c3);
+  color: var(--pang-success, #16803c);
+}
+
+/* 入站接收确认：需要用户决策，用强调色描边与其它分区区分 */
+.lan-incoming {
+  border-color: var(--pang-accent-border, #bcd3fb);
+  background: var(--pang-accent-soft, #eef4fe);
+}
+
+.lan-incoming-text {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pang-text, #1f2328);
+}
+
+.lan-incoming-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.lan-incoming-files li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.lan-incoming-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pang-muted, #5f6368);
+}
+
+.lan-incoming-file-size {
+  flex: none;
+  color: var(--pang-subtle, #80868b);
+}
+
+/* 配置区提示文字 */
+.lan-config-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--pang-text-secondary, #7c7c7c);
+}

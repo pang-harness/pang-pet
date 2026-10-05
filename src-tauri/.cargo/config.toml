@@ -1,0 +1,46 @@
+# src-tauri/.cargo/config.toml
+#
+# 链接器加速配置（2026-10 核实，结论见下）。
+#
+# 现状：
+#   Linux（x86_64/aarch64-unknown-linux-gnu）
+#     Rust 1.90 起 rustc **默认**改用工具链自带的 rust-lld，无需任何配置，
+#     官方实测增量构建的链接耗时降低约 7 倍。这里不需要再写什么。
+#     本项目开发机为 Rust 1.99，已经享受该优化。
+#
+#   macOS（aarch64/x86_64-apple-darwin）
+#     默认仍是 Apple ld64。rustc 自带的 rust-lld 只有 nightly 才能打开
+#     （-Zlinker-features=+lld），stable 上启用必须自行安装 LLVM。
+#
+#   Windows（x86_64-pc-windows-msvc）
+#     默认仍是 MSVC link.exe。同理，stable 上启用 lld 需要自行安装 LLVM。
+#
+# 因此本文件**默认不强制**任何 linker 覆盖：如果把 -fuse-ld=lld 之类的参数
+# 无条件写进 rustflags，没装 lld 的机器会直接链接失败，属于典型的"优化变事故"。
+# 需要进一步加速的开发者，在本地取消对应平台的注释即可（改动不提交）。
+#
+# ---------------------------------------------------------------------------
+# Linux：仅在遇到 rust-lld 兼容性问题时，取消注释回落到系统默认 linker
+# ---------------------------------------------------------------------------
+# [target.x86_64-unknown-linux-gnu]
+# rustflags = ["-Clinker-features=-lld"]
+
+# Linux：改用 mold（比 lld 更快，需先 apt install mold / pacman -S mold）
+# [target.x86_64-unknown-linux-gnu]
+# rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+
+# ---------------------------------------------------------------------------
+# macOS：需先 brew install llvm，注意 Homebrew 路径在 Intel Mac 上是 /usr/local
+# ---------------------------------------------------------------------------
+# [target.aarch64-apple-darwin]
+# rustflags = ["-C", "link-arg=-fuse-ld=/opt/homebrew/opt/llvm/bin/ld64.lld"]
+#
+# [target.x86_64-apple-darwin]
+# rustflags = ["-C", "link-arg=-fuse-ld=/usr/local/opt/llvm/bin/ld64.lld"]
+
+# ---------------------------------------------------------------------------
+# Windows：需先安装 LLVM（winget install LLVM.LLVM），且必须在
+# "x64 Native Tools Command Prompt for VS" 里构建，否则 lld-link 找不到 MSVC 库
+# ---------------------------------------------------------------------------
+# [target.x86_64-pc-windows-msvc]
+# linker = "lld-link.exe"

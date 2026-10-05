@@ -1,0 +1,213 @@
+/* 模型下载 —— 风格与 VoiceChat 统一：中性灰阶 + 单一蓝色强调，无渐变。
+   窗口在下载期间临时放大到 360×440。 */
+
+.md-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 与 .pang-window 相同的不透明白底与圆角 */
+  background: var(--p-surface);
+  border-radius: var(--p-radius-lg);
+  overflow: hidden;
+  font-family: var(--p-font);
+}
+
+/* 嵌入设置页等容器时的包裹层：居中并允许内容滚动 */
+.md-inline {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+
+.md-card {
+  width: 300px;
+  max-width: 100%;
+  text-align: center;
+}
+
+/* ---------- 品牌标记：复用应用主图标 ---------- */
+.md-mark {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 18px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.md-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- 标题与描述 ---------- */
+.md-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--p-text);
+}
+
+.md-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--p-text-secondary);
+}
+
+/* ---------- 总进度 ---------- */
+.md-percent {
+  margin: 22px 0 10px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--p-accent);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  min-width: 4ch;
+}
+
+.md-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--p-gray-200);
+  overflow: hidden;
+}
+
+.md-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--p-accent);
+  transition: width var(--p-dur-slow) var(--p-ease);
+}
+
+/* ---------- 步骤列表：极简分行 ---------- */
+.md-steps {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.md-step {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  font-size: 13px;
+}
+
+.md-step + .md-step {
+  border-top: 1px solid var(--p-line);
+}
+
+.md-step-icon {
+  flex: none;
+  width: 20px;
+  margin-right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--p-gray-400);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.md-step-name {
+  flex: 1;
+  color: var(--p-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-step-value {
+  flex: none;
+  min-width: 4ch;
+  text-align: right;
+  font-size: 12px;
+  color: var(--p-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* 等待中：全灰 */
+.md-step-pending .md-step-name {
+  color: var(--p-text-muted);
+}
+
+/* 进行中：图标与数值用强调蓝，名称恢复主文本色 */
+.md-step-active .md-step-icon {
+  color: var(--p-accent);
+}
+
+.md-step-active .md-step-name {
+  color: var(--p-text);
+}
+
+.md-step-active .md-step-value {
+  color: var(--p-accent);
+  font-weight: 500;
+}
+
+/* 已完成：与 VoiceChat 一致不使用绿色，勾用强调蓝 */
+.md-step-done .md-step-icon {
+  color: var(--p-accent);
+}
+
+.md-step-done .md-step-name {
+  color: var(--p-text);
+}
+
+.md-step-done .md-step-value {
+  color: var(--p-text-secondary);
+}
+
+/* ---------- 底部提示 ---------- */
+.md-foot {
+  margin: 18px 0 0;
+  font-size: 11.5px;
+  color: var(--p-text-muted);
+}
+
+/* ---------- 重试按钮：对应 vc-send-button ---------- */
+.md-btn {
+  margin-top: 22px;
+  padding: 9px 28px;
+  border: 0;
+  border-radius: var(--p-radius-sm);
+  background: var(--p-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease);
+}
+
+.md-btn:hover {
+  background: var(--p-accent-hover);
+}
+
+/* ---------- 旋转动画（lucide 无 Tailwind，自行定义） ---------- */
+.md-spin {
+  animation: md-spin 1s linear infinite;
+}
+
+@keyframes md-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

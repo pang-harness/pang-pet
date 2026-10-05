@@ -1,0 +1,119 @@
+/**
+ * Agent Trace 样式（Turn 容器 + Step 列表）
+ *
+ * Turn 是消息气泡里的一个折叠块；Step 用左侧序号轨道串起来，让「思考 →
+ * 工具 → 工具」的执行顺序在视觉上可读。色值统一取 theme.css 语义令牌。
+ */
+
+.agent-trace {
+  margin-top: 12px;
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius-sm);
+  background: var(--p-surface-subtle);
+}
+
+.agent-trace--running { border-color: var(--p-accent-border); }
+
+.agent-trace-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--p-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.agent-trace-summary:hover { color: var(--p-text); }
+
+.agent-trace[open] .agent-trace-caret { transform: rotate(180deg); }
+
+.agent-trace-title { color: var(--p-text-secondary); }
+
+.agent-trace-agent {
+  margin-left: auto;
+  color: var(--p-accent);
+  font-size: 11px;
+}
+
+.agent-trace-live {
+  margin-left: auto;
+  color: var(--p-accent);
+  font-size: 11px;
+}
+
+.agent-trace-live + .agent-trace-agent { margin-left: 6px; }
+
+/* ── Step 列表 ────────────────────────────────────────── */
+
+.agent-trace-steps {
+  list-style: none;
+  margin: 0;
+  padding: 2px 10px 10px;
+}
+
+.agent-trace-step {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.agent-trace-step + .agent-trace-step {
+  border-top: 1px dashed var(--p-line);
+}
+
+.agent-trace-step-index {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--p-radius-pill);
+  background: var(--p-fill);
+  color: var(--p-text-muted);
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.agent-trace-step--tool .agent-trace-step-index {
+  background: var(--p-accent-soft);
+  color: var(--p-accent);
+}
+
+.agent-trace-step-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-trace-step-label {
+  color: var(--p-text-muted);
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.agent-trace-thought {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--p-radius-xs);
+  background: var(--p-surface);
+  border: 1px solid var(--p-line);
+  color: var(--p-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.agent-trace-thought-fold summary {
+  color: var(--p-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.agent-trace-thought-fold[open] summary { margin-bottom: 4px; }
+
+/* Step 内的工具卡片不再叠加外边距 */
+.agent-trace-step .tool-card { margin-top: 0; }

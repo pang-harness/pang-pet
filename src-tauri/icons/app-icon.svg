@@ -1,0 +1,20 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Pang 应用/安装包图标：深蓝圆角方形底 + 白色椭圆环脸（720/1024 居中） -->
+  <rect x="64" y="64" width="896" height="896" rx="230" fill="#16324F"/>
+
+  <defs>
+    <mask id="appHideInner">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <ellipse cx="512" cy="461" rx="438" ry="357" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g transform="translate(152 152) scale(0.703)">
+    <g fill="none" stroke="#FFFFFF">
+      <ellipse cx="452" cy="512" rx="384" ry="303" stroke-width="66" mask="url(#appHideInner)"/>
+      <ellipse cx="512" cy="461" rx="394" ry="314" stroke-width="87"/>
+    </g>
+    <circle cx="380" cy="461" r="81" fill="#FFFFFF"/>
+    <circle cx="644" cy="461" r="81" fill="#FFFFFF"/>
+  </g>
+</svg>

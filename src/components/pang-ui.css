@@ -1,0 +1,353 @@
+/**
+ * Pang 功能窗口基础组件与样式变量
+ *
+ * 作用域限定在 .pang-window 内（功能窗口共用外框），桌宠本体的
+ * .pet-* 样式不受影响。这里只做「通用令牌 → 组件语义令牌」的转接：
+ * --pang-* 的值全部来自 theme.css，页面引用 --pang-* 即可保持视觉一致。
+ */
+
+.pang-window {
+  /* 文本三级 */
+  --pang-text: var(--p-text);
+  --pang-muted: var(--p-text-secondary);
+  --pang-subtle: var(--p-text-muted);
+  --pang-disabled: var(--p-text-disabled);
+
+  /* 表面与描边 */
+  --pang-surface: var(--p-surface);
+  --pang-canvas: var(--p-canvas);
+  --pang-soft: var(--p-fill);
+  --pang-strong-soft: var(--p-fill-hover);
+  --pang-active-soft: var(--p-fill-active);
+  --pang-line: var(--p-line);
+  --pang-line-strong: var(--p-line-strong);
+
+  /* 强调色 */
+  --pang-accent: var(--p-accent);
+  --pang-accent-hover: var(--p-accent-hover);
+  --pang-accent-active: var(--p-accent-active);
+  --pang-accent-soft: var(--p-accent-soft);
+  --pang-accent-soft-hover: var(--p-accent-soft-hover);
+  --pang-accent-border: var(--p-accent-border);
+  --pang-accent-ring: var(--p-accent-ring);
+
+  /* 状态色 */
+  --pang-danger: var(--p-danger);
+  --pang-danger-soft: var(--p-danger-soft);
+  --pang-danger-border: var(--p-danger-border);
+  --pang-success: var(--p-success);
+  --pang-success-soft: var(--p-success-soft);
+  --pang-success-border: var(--p-success-border);
+  --pang-warning: var(--p-warning);
+  --pang-warning-soft: var(--p-warning-soft);
+  --pang-warning-border: var(--p-warning-border);
+
+  /* 形状 / 动效 */
+  --pang-radius-sm: var(--p-radius-xs);
+  --pang-radius: var(--p-radius-sm);
+  --pang-radius-lg: var(--p-radius-md);
+  --pang-pill: var(--p-radius-pill);
+  --pang-shadow-xs: var(--p-shadow-xs);
+  --pang-shadow-sm: var(--p-shadow-sm);
+  --pang-ease: var(--p-ease);
+  --pang-dur: var(--p-dur);
+  --pang-gap: 12px;
+  --pang-pad: 16px;
+  --pang-font: var(--p-font);
+}
+
+/* ── 分区：页面内的卡片式分组 ───────────────────────────────── */
+.pang-section {
+  background: var(--pang-soft);
+  border: 1px solid var(--pang-line);
+  border-radius: var(--pang-radius-lg);
+  padding: 14px;
+}
+
+.pang-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--pang-gap);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pang-text);
+}
+
+.pang-section-header > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 文本层级 ───────────────────────────────────────────────── */
+.pang-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.pang-desc {
+  margin: 0 0 20px;
+  color: var(--pang-muted);
+}
+
+.pang-help {
+  margin: 8px 0 var(--pang-gap);
+  color: var(--pang-muted);
+  font-size: 13px;
+}
+
+/* ── 按钮：主要 / 次要 / 危险 ───────────────────────────────── */
+.pang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: 34px;
+  border: 1px solid var(--pang-line);
+  border-radius: var(--pang-radius);
+  background: var(--pang-surface);
+  color: var(--pang-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--pang-dur) var(--pang-ease),
+              border-color var(--pang-dur) var(--pang-ease),
+              color var(--pang-dur) var(--pang-ease),
+              box-shadow var(--pang-dur) var(--pang-ease);
+}
+
+.pang-btn:hover:not(:disabled) {
+  background: var(--pang-strong-soft);
+}
+
+.pang-btn:active:not(:disabled) {
+  background: var(--pang-active-soft);
+}
+
+.pang-btn.primary {
+  background: var(--pang-accent);
+  border-color: var(--pang-accent);
+  color: #fff;
+}
+
+.pang-btn.primary:hover:not(:disabled) {
+  background: var(--pang-accent-hover);
+  border-color: var(--pang-accent-hover);
+}
+
+.pang-btn.primary:active:not(:disabled) {
+  background: var(--pang-accent-active);
+  border-color: var(--pang-accent-active);
+}
+
+.pang-btn.danger {
+  color: var(--pang-danger);
+  border-color: var(--pang-danger-border);
+}
+
+.pang-btn.danger:hover:not(:disabled) {
+  background: var(--pang-danger-soft);
+  border-color: var(--pang-danger);
+}
+
+.pang-btn.small {
+  padding: 4px 12px;
+  min-height: 28px;
+  font-size: 12px;
+}
+
+.pang-btn.block {
+  width: 100%;
+}
+
+/* 键盘聚焦与禁用态统一，最小窗口下也能识别 */
+.pang-btn:focus-visible,
+.pang-input:focus-visible,
+.pang-select:focus-visible,
+.pang-list-item:focus-visible {
+  outline: 2px solid var(--pang-accent);
+  outline-offset: 1px;
+}
+
+.pang-btn:disabled,
+.pang-input:disabled,
+.pang-select:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+/* ── 表单控件 ───────────────────────────────────────────────── */
+.pang-field {
+  display: block;
+  margin-bottom: var(--pang-gap);
+}
+
+.pang-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pang-input,
+.pang-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--pang-line-strong);
+  border-radius: var(--pang-radius);
+  background: var(--pang-surface);
+  color: var(--pang-text);
+  font: inherit;
+  font-size: 14px;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color var(--pang-dur) var(--pang-ease),
+              box-shadow var(--pang-dur) var(--pang-ease);
+}
+
+.pang-select {
+  padding: 7px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pang-input:focus,
+.pang-select:focus {
+  border-color: var(--pang-accent);
+  box-shadow: 0 0 0 3px var(--pang-accent-ring);
+}
+
+.pang-input::placeholder {
+  color: var(--pang-disabled);
+}
+
+.pang-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pang-gap);
+  flex-wrap: wrap;
+}
+
+/* ── 状态反馈 ───────────────────────────────────────────────── */
+.pang-error,
+.pang-notice {
+  padding: 8px 12px;
+  border-radius: var(--pang-radius);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pang-error {
+  background: var(--pang-danger-soft);
+  border: 1px solid var(--pang-danger-border);
+  color: var(--pang-danger);
+}
+
+.pang-notice {
+  background: var(--pang-success-soft);
+  border: 1px solid var(--pang-success-border);
+  color: var(--pang-success);
+}
+
+.pang-hint {
+  padding: 8px 10px;
+  border: 1px solid var(--pang-warning-border);
+  border-radius: var(--pang-radius-sm);
+  background: var(--pang-warning-soft);
+  color: var(--pang-warning);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 状态点：统一灰色 / 活跃色 */
+.pang-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--p-gray-300);
+}
+
+.pang-dot.active {
+  background: var(--p-success);
+}
+
+/* 空状态 */
+.pang-empty {
+  padding: 12px 0;
+  color: var(--pang-subtle);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ── 列表 ───────────────────────────────────────────────────── */
+.pang-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pang-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--pang-radius);
+  cursor: pointer;
+  transition: background var(--pang-dur) var(--pang-ease);
+}
+
+.pang-list-item:hover {
+  background: var(--pang-accent-soft);
+}
+
+/* 选中态不只靠底色深浅：再加一层强调色文字，色弱用户也能分辨 */
+.pang-list-item.selected {
+  background: var(--pang-accent-soft-hover);
+  color: var(--pang-accent);
+  font-weight: 500;
+}
+
+.pang-list-item .pang-list-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pang-list-item .pang-list-meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--pang-subtle);
+}
+
+/* 加载/忙碌：异步操作期间避免重复提交 */
+.pang-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: pang-spin .8s linear infinite;
+}
+
+@keyframes pang-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pang-spinner { animation-duration: 2s; }
+}

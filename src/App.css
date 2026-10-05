@@ -1,0 +1,650 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* 容器内仅宠物和按钮响应鼠标；系统级穿透由 Tauri 控制。 */
+.pet-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 10px 20px 14px;
+  pointer-events: none;
+}
+
+/* 宠物身体和工具栏按钮恢复交互 */
+.pet,
+.pet-toolbar {
+  pointer-events: auto;
+}
+
+.pet-stage {
+  position: relative;
+  width: calc(196px * var(--pet-scale, 1));
+  height: calc(140px * var(--pet-scale, 1));
+  flex: none;
+  overflow: visible;
+}
+
+/* 气泡独立占位，文字保持可读大小，出现或消失不会挤动宠物。 */
+.pet-bubble-slot {
+  height: 48px;
+  width: min(100%, 160px);
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  padding-bottom: 6px;
+}
+
+.pet {
+  cursor: grab;
+}
+
+.pet:active {
+  cursor: grabbing;
+}
+
+/* ===== 底部工具栏：麦克风 + 喇叭 ===== */
+.pet-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 2;
+}
+
+.pet-toolbar.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* 单个工具按钮：扁平圆角浅底 + SVG 图标 */
+.pet-tool-btn {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border: 1px solid #e3e5e9;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.10);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.pet-tool-btn:hover {
+  background: #e9ebee;
+}
+
+.pet-tool-btn.off {
+  background: #e9ebee;
+  border-color: #d5d8dd;
+  box-shadow: none;
+}
+
+.pet-tool-btn.off .pet-tool-icon {
+  color: #b6bac1;
+}
+
+/* SVG 图标 */
+.pet-tool-icon {
+  width: 18px;
+  height: 18px;
+  color: #6b6f76;
+  transition: color 0.2s;
+}
+
+/* 关闭状态的红色斜杠 */
+.pet-tool-slash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #e55b5b;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+
+/* ===== 宠物主体 ===== */
+.pet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140px;
+  height: 170px;
+  transform: translate(-50%, -50%) scale(calc(0.72 * var(--pet-scale, 1)));
+  transform-origin: center;
+  transition: transform 0.3s ease;
+  cursor: pointer;
+  margin-top: 0;
+  z-index: 1;
+}
+
+.pet:hover {
+  transform: translate(-50%, -50%) scale(calc(0.78 * var(--pet-scale, 1)));
+}
+
+.pet-inner {
+  width: 100%;
+  height: 100%;
+  animation: breathe 3s ease-in-out infinite;
+}
+
+/* 身体 */
+.body {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 140px;
+  background: linear-gradient(180deg, #4a9eff 0%, #2d7dd2 100%);
+  border-radius: 50% 50% 45% 45% / 55% 55% 45% 45%;
+  box-shadow:
+    inset -8px -8px 20px rgba(0, 0, 0, 0.15),
+    inset 8px 8px 20px rgba(255, 255, 255, 0.2),
+    0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* 脸（白色区域） */
+.face {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90px;
+  height: 75px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* 眼睛 */
+.eye {
+  position: absolute;
+  top: 18px;
+  width: 18px;
+  height: 22px;
+  background: #1a1a2e;
+  border-radius: 50%;
+  overflow: hidden;
+  transition: height 0.1s ease;
+}
+
+.eye.left {
+  left: 18px;
+}
+
+.eye.right {
+  right: 18px;
+}
+
+.pupil {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  border-radius: 50%;
+}
+
+/* 眨眼 */
+.pet.blink .eye {
+  height: 3px;
+}
+
+.pet.blink .pupil {
+  opacity: 0;
+}
+
+/* 腮红 */
+.cheek {
+  position: absolute;
+  top: 38px;
+  width: 14px;
+  height: 8px;
+  background: #ff9999;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+.cheek.left {
+  left: 8px;
+}
+
+.cheek.right {
+  right: 8px;
+}
+
+/* 鼻子 */
+.nose {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 7px;
+  background: #1a1a2e;
+  border-radius: 50%;
+}
+
+/* 嘴巴 */
+.mouth {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 10px;
+  border: 2px solid #1a1a2e;
+  border-top: none;
+  border-radius: 0 0 20px 20px;
+}
+
+/* 肚子 */
+.belly {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70px;
+  height: 50px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* 手臂 */
+.arm {
+  position: absolute;
+  top: 70px;
+  width: 22px;
+  height: 35px;
+  background: linear-gradient(180deg, #4a9eff 0%, #2d7dd2 100%);
+  border-radius: 50%;
+  box-shadow: inset -3px -3px 8px rgba(0, 0, 0, 0.15);
+}
+
+.arm.left {
+  left: -6px;
+  transform: rotate(15deg);
+  transform-origin: top center;
+}
+
+.arm.right {
+  right: -6px;
+  transform: rotate(-15deg);
+  transform-origin: top center;
+}
+
+/* 脚 */
+.foot {
+  position: absolute;
+  bottom: -5px;
+  width: 32px;
+  height: 18px;
+  background: #1a1a2e;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.foot.left {
+  left: 20px;
+}
+
+.foot.right {
+  right: 20px;
+}
+
+/* 影子 */
+.shadow {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 12px;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.25) 0%, transparent 70%);
+  border-radius: 50%;
+  animation: shadowPulse 3s ease-in-out infinite;
+}
+
+/* ===== 呼吸动画 ===== */
+@keyframes breathe {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.02) translateY(-3px);
+  }
+}
+
+@keyframes shadowPulse {
+  0%, 100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateX(-50%) scale(0.9);
+    opacity: 0.6;
+  }
+}
+
+/* ===== 开心状态 ===== */
+.pet.happy .pet-inner {
+  animation: happyBounce 0.6s ease-in-out infinite;
+}
+
+.pet.happy .mouth {
+  width: 24px;
+  height: 14px;
+  border-color: #1a1a2e;
+}
+
+@keyframes happyBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* ===== 困倦状态 ===== */
+.pet.sleepy .eye {
+  height: 4px;
+}
+
+.pet.sleepy .pupil {
+  opacity: 0;
+}
+
+.pet.sleepy .pet-inner {
+  animation: sleepySway 4s ease-in-out infinite;
+}
+
+@keyframes sleepySway {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+/* ===== 挥手状态 ===== */
+.pet.wave .arm.right {
+  animation: waveHand 0.4s ease-in-out infinite;
+}
+
+@keyframes waveHand {
+  0%, 100% {
+    transform: rotate(-15deg);
+  }
+  50% {
+    transform: rotate(-60deg);
+  }
+}
+
+/* ===== 气泡提示 ===== */
+.pet-bubble-slot .bubble {
+  position: relative;
+  top: 20px;
+  max-width: 100%;
+  padding: 6px 12px;
+  background: #ffffff;
+  color: #333;
+  font-size: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  animation: bubbleFade 0.3s ease-out;
+  z-index: 3;
+}
+
+@keyframes bubbleFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===== P3-2: 水平翻转（使用现代 CSS scale 属性，不干扰 transform） ===== */
+.pet.flipped {
+  transform: translate(-50%, -50%) scale(calc(0.72 * var(--pet-scale, 1))) scaleX(-1);
+}
+
+.pet.flipped:hover {
+  transform: translate(-50%, -50%) scale(calc(0.78 * var(--pet-scale, 1))) scaleX(-1);
+}
+
+/* ===== P4-1: Sprite 皮肤模式 —— 禁用 transition 和 hover 放大 =====
+ * 帧动画每帧切换 background-position 时，transform 的 transition 会导致
+ * 层合成频繁重绘 → 与帧动画冲突产生闪烁。
+ * sprite 皮肤本身已是完整的像素画形象，不需要 hover 放大交互。 */
+.pet.is-sprite,
+.pet.is-image-set {
+  transition: none;
+}
+
+.pet.is-sprite:hover,
+.pet.is-image-set:hover {
+  transform: translate(-50%, -50%) scale(calc(0.72 * var(--pet-scale, 1)));
+}
+
+.pet.flipped.is-sprite:hover,
+.pet.flipped.is-image-set:hover {
+  transform: translate(-50%, -50%) scale(calc(0.72 * var(--pet-scale, 1))) scaleX(-1);
+}
+
+/* Sprite 帧层在 .pet 盒子内双向居中。
+ *
+ * .pet 盒子的 140×170 是为 CSS 皮肤设计的，而 OpenPets sprite 单帧为
+ * 192×208（且各来源帧尺寸可能不同）。.pet-sprite 若按默认文档流从
+ * 盒子左上角摆放，帧中心会偏离盒子中心 → 角色相对舞台锚点出现水平/
+ * 垂直偏移（表现为偏左偏下或偏右偏下，随帧与盒子的尺寸差变化）。
+ *
+ * 绝对定位 + translate(-50%,-50%) 让帧中心与盒子中心（= 舞台中心）
+ * 始终重合，与下方 .pet-image 的居中定义保持同一条定位链；
+ * 父级 .pet 的 scale / flipped 变换作用在盒子上，不受此处影响。 */
+.pet-sprite {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.pet-image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  object-fit: contain;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transform-origin: center bottom;
+}
+
+.pet.image-breathe .pet-image {
+  animation: imageBreathe 2.8s ease-in-out infinite;
+}
+
+.pet.image-walk .pet-image {
+  animation: imageWalk 0.5s ease-in-out infinite;
+}
+
+.pet.image-wave .pet-image,
+.pet.image-happy .pet-image {
+  animation: imageHappy 0.8s ease-in-out infinite;
+}
+
+.pet.image-eager .pet-image,
+.pet.image-speaking .pet-image {
+  animation: imageEager 0.6s ease-in-out infinite;
+}
+
+.pet.image-thinking .pet-image,
+.pet.image-sad .pet-image {
+  animation: imageSway 2s ease-in-out infinite;
+}
+
+.pet.image-sleepy .pet-image {
+  animation: imageSleep 3s ease-in-out infinite;
+}
+
+@keyframes imageBreathe {
+  0%, 100% { transform: translate(-50%, -50%) scaleY(1); }
+  50% { transform: translate(-50%, calc(-50% - 3px)) scaleY(1.02); }
+}
+
+@keyframes imageWalk {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-3deg); }
+  50% { transform: translate(-50%, calc(-50% - 3px)) rotate(3deg); }
+}
+
+@keyframes imageHappy {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0); }
+  50% { transform: translate(-50%, calc(-50% - 8px)) rotate(-3deg); }
+}
+
+@keyframes imageEager {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-2deg); }
+  50% { transform: translate(-50%, calc(-50% - 4px)) rotate(2deg); }
+}
+
+@keyframes imageSway {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-1deg); }
+  50% { transform: translate(-50%, calc(-50% + 3px)) rotate(2deg); }
+}
+
+@keyframes imageSleep {
+  0%, 100% { transform: translate(-50%, -50%) scaleY(0.96); }
+  50% { transform: translate(-50%, calc(-50% + 2px)) scaleY(0.92); }
+}
+
+/* sprite 皮肤没有 .pet-inner，自然不会触发 breathe 动画；
+ * 但 reaction 相关的 happyBounce / sleepySway 也是作用在 .pet-inner 上，
+ * 同样不影响 sprite —— 无需额外覆盖。 */
+
+/* ===== P3: 右键上下文菜单 ===== */
+.pet-context-menu {
+  position: fixed;
+  z-index: 9999;
+  width: min(150px, calc(100vw - 12px));
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  padding: 6px 0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius-md);
+  box-shadow: var(--p-shadow-md);
+  pointer-events: auto;
+}
+
+.pet-context-menu-section {
+  padding: 4px 14px 2px;
+  font-size: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--p-text-disabled);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pet-context-menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 14px;
+  background: none;
+  border: none;
+  font-size: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--p-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pet-context-menu-item:hover {
+  background: var(--p-accent-soft);
+}
+
+.pet-context-menu-item.active {
+  color: var(--p-accent);
+  font-weight: 500;
+}
+
+.pet-context-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--p-line);
+}
+
+/* 桌宠窗口底部提示条（实验功能拦截 / 无托盘兜底指引共用） */
+.beta-blocked-toast,
+.pet-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: 85vw;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(30, 30, 30, 0.92);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  animation: betaToastIn 0.18s ease-out;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes betaToastIn {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

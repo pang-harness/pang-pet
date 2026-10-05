@@ -1,0 +1,277 @@
+/* 设置页面 — 通用控件取自 pang-ui.css，此处只放布局与引导流程专属样式 */
+.settings {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--pang-surface);
+  color: var(--pang-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.settings-nav {
+  width: 120px;
+  flex-shrink: 0;
+  padding: 20px 0;
+  border-right: 1px solid var(--pang-line);
+  background: var(--pang-soft);
+}
+
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  padding: 10px 20px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  color: var(--pang-muted);
+  transition: background var(--p-dur) var(--p-ease), color var(--p-dur) var(--p-ease);
+}
+
+.settings-nav-item:hover { background: var(--pang-strong-soft); }
+.settings-nav-item.active {
+  background: var(--pang-accent-soft);
+  color: var(--pang-accent);
+  font-weight: 500;
+}
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--pang-accent);
+  outline-offset: -2px;
+}
+
+.settings-content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 24px 28px 28px;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 反馈信息不随内容滚动消失 */
+.settings-feedback {
+  margin-top: var(--pang-gap);
+}
+
+/* 底部操作区留白：滚动到最底时，「恢复默认 / 保存并应用」下方也保留呼吸空间，
+   避免按钮贴住或裁切在窗口底缘，按钮永远能看到。 */
+.settings .pang-actions {
+  margin-top: 24px;
+  margin-bottom: 16px;
+}
+
+.settings-current {
+  margin: var(--pang-gap) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-current code {
+  font-family: "SF Mono", Monaco, monospace;
+  font-size: 12px;
+}
+
+/* ── 安装引导步骤条 ──────────────────────────────────────────── */
+.settings-stepper {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  font-size: 12px;
+}
+
+.settings-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pang-soft);
+  color: var(--pang-subtle);
+  white-space: nowrap;
+}
+
+.settings-step-index {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--p-gray-300);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.settings-step-active {
+  background: var(--pang-accent-soft);
+  color: var(--pang-accent);
+  font-weight: 500;
+}
+
+.settings-step-active .settings-step-index { background: var(--pang-accent); }
+
+.settings-step-done {
+  color: var(--pang-muted);
+}
+
+.settings-step-done .settings-step-index { background: var(--p-success); }
+
+.settings-step-actions {
+  margin-top: var(--pang-gap);
+  flex-shrink: 0;
+}
+
+/* 字段提示：标签后缀问号图标，悬停/聚焦显示上方气泡 */
+.settings-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--p-fill-hover);
+  color: var(--p-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+  cursor: help;
+}
+
+.settings-help:hover,
+.settings-help:focus-visible {
+  background: var(--pang-accent);
+  color: #fff;
+}
+
+.settings-help-bubble {
+  /* Portal 到 body + fixed：-50%/-100% 对齐锚点上方，left/top 由 JS 写入 */
+  position: fixed;
+  z-index: 2000;
+  width: max-content;
+  max-width: 230px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--p-gray-800);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+  animation: settings-help-in .12s ease;
+}
+
+@keyframes settings-help-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 5px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 8px));
+  }
+}
+
+/* 气泡下尖角 */
+.settings-help-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: var(--p-gray-800);
+}
+
+/* 个性化文本多行输入框：去掉原生外观，默认宽度比单行框窄一档 */
+.settings-textarea {
+  width: 100%;
+  max-width: 420px;
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.5;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* 聊天配置：开关行左文案右开关 */
+.settings-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-switch-text {
+  min-width: 0;
+}
+
+.settings-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--pang-line-strong);
+  border-radius: 999px;
+  background: var(--p-gray-200);
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease), border-color var(--p-dur) var(--p-ease),
+    opacity var(--p-dur) var(--p-ease);
+}
+
+.settings-switch:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.settings-switch.on {
+  background: var(--pang-accent);
+  border-color: transparent;
+}
+
+.settings-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--p-surface);
+  transition: transform var(--p-dur) var(--p-ease);
+}
+
+.settings-switch.on .settings-switch-knob {
+  transform: translateX(18px);
+}
+
+/* TTS 引擎选择 + 下载按钮同行 */
+.settings-tts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 最小窗口下步骤条换行，避免横向溢出 */
+@media (max-width: 460px) {
+  .settings-nav { width: 92px; }
+  .settings-content { padding: 18px 16px 20px; }
+  .settings-stepper { flex-wrap: wrap; }
+}

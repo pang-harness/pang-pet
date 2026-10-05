@@ -1,0 +1,893 @@
+.vc-window {
+  --vc-text: var(--window-text);
+  --vc-muted: var(--window-muted);
+  --vc-line: var(--window-line);
+  --vc-soft: var(--window-soft);
+  --vc-accent: var(--window-accent);
+}
+
+.vc-title,
+.vc-assistant-heading,
+.vc-message-actions,
+.vc-composer-toolbar,
+.vc-send-actions,
+.vc-model-selector,
+.vc-listening-status {
+  display: flex;
+  align-items: center;
+}
+
+.vc-title {
+  gap: 9px;
+  pointer-events: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 标题左侧的 Pang 小脸：跟随强调色 */
+.vc-logo {
+  color: var(--p-accent, #2563eb);
+  flex-shrink: 0;
+  transform: translateY(1px);
+}
+
+/* 键盘聚焦与禁用态与 pang-ui 保持一致 */
+.vc-window button:focus-visible {
+  outline: 2px solid var(--vc-accent);
+  outline-offset: 1px;
+}
+
+/* textarea 鼠标点击也会命中 :focus-visible，自身 outline 会在圆角容器内
+   画出直角方框；聚焦反馈统一由 .vc-composer:focus-within 的圆角光圈承担 */
+.vc-composer textarea:focus-visible {
+  outline: none;
+}
+
+.vc-window button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.vc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background var(--p-dur-slow) var(--p-ease), color var(--p-dur-slow) var(--p-ease);
+}
+
+.vc-status .vc-status-icon {
+  flex-shrink: 0;
+}
+
+.vc-status.checking {
+  background: var(--p-gray-100);
+  color: var(--p-text-muted);
+}
+
+.vc-status.online {
+  background: var(--p-success-soft);
+  color: var(--p-success);
+}
+
+.vc-status.logged-out {
+  background: var(--p-warning-soft);
+  color: var(--p-warning);
+}
+
+.vc-status.offline {
+  background: var(--p-danger-soft);
+  color: var(--p-danger);
+}
+
+.vc-status.clickable {
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+}
+
+.vc-status.clickable:hover {
+  /* 用同族的软底色表达可点击，而非 brightness 滤镜（会偏移语义色） */
+  background: var(--p-fill);
+}
+
+@keyframes vc-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.vc-spin {
+  animation: vc-spin 1s linear infinite;
+}
+
+.vc-message-actions button,
+.vc-mic-button,
+.vc-send-button {
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--p-text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease), color var(--p-dur) var(--p-ease);
+}
+
+.vc-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  /* 历史展开由代码保持阅读锚点，避免浏览器再补偿一次。 */
+  overflow-anchor: none;
+  padding: 26px 30px 30px;
+  background: var(--p-surface);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.vc-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  /* 给末条消息的悬停时间留空间，使它也能完整滚到输入框上方。 */
+  padding-bottom: 24px;
+}
+
+.vc-messages > * {
+  flex-shrink: 0;
+}
+
+.vc-content::-webkit-scrollbar {
+  width: 5px;
+}
+
+.vc-content::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--p-gray-300);
+}
+
+.vc-message {
+  position: relative;
+  width: 100%;
+  animation: vc-message-enter 180ms ease-out;
+}
+
+/* 使用消息之间已有的留白，悬停只改变可见性，不撑高消息或触发滚动。 */
+.vc-message-time {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  color: var(--p-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease;
+}
+
+.vc-message--user > .vc-message-time {
+  left: auto;
+  right: 0;
+}
+
+.vc-message:hover > .vc-message-time,
+.vc-message:focus-within > .vc-message-time {
+  opacity: 1;
+  visibility: visible;
+}
+
+@keyframes vc-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vc-message--user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.vc-user-bubble {
+  max-width: min(78%, 390px);
+  padding: 11px 15px;
+  border-radius: 16px 16px 5px 16px;
+  color: var(--p-text);
+  background: var(--p-accent-soft);
+  font-size: 15px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.vc-message--user.partial .vc-user-bubble {
+  color: var(--p-text-secondary);
+}
+
+.vc-caret {
+  width: 2px;
+  height: 17px;
+  margin-left: 4px;
+  display: inline-block;
+  vertical-align: -3px;
+  background: var(--vc-accent);
+  animation: vc-caret-blink 900ms steps(2, start) infinite;
+}
+
+@keyframes vc-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.vc-assistant-block {
+  width: 100%;
+}
+
+.vc-assistant-heading {
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--p-text-secondary);
+  font-size: 14px;
+}
+
+.vc-assistant-heading strong {
+  color: var(--vc-text);
+  font-weight: 600;
+}
+
+.vc-assistant-text {
+  margin-top: 18px;
+  color: var(--p-text);
+  font-size: 16px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.vc-message-actions {
+  min-height: 28px;
+  margin-top: 20px;
+  gap: 8px;
+  color: var(--p-text-muted);
+}
+
+.vc-message-actions button {
+  width: 29px;
+  height: 29px;
+  border-radius: 6px;
+}
+
+.vc-message-actions button:hover,
+.vc-message-actions button.selected {
+  color: var(--vc-text);
+  background: var(--vc-soft);
+}
+
+.vc-message-actions button.selected {
+  color: var(--vc-accent);
+}
+
+.vc-generated-label {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--p-text-muted);
+}
+
+.vc-composer-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 12px 18px 18px;
+  background: var(--p-surface);
+}
+
+.vc-return-latest {
+  position: absolute;
+  right: 24px;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--vc-line);
+  border-radius: 18px;
+  background: var(--p-surface);
+  color: var(--vc-accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vc-composer {
+  min-height: 118px;
+  padding: 14px 14px 10px;
+  border: 1px solid var(--p-line-strong);
+  border-radius: var(--p-radius-lg);
+  background: var(--p-surface);
+  /* 扁平化：常态无阴影，层级由描边承担；聚焦光圈是辅助功能标识，保留 */
+  transition: border-color var(--p-dur) var(--p-ease), box-shadow var(--p-dur) var(--p-ease);
+}
+
+.vc-composer:focus-within {
+  border-color: var(--p-accent-border);
+  box-shadow: 0 0 0 3px var(--p-accent-ring);
+  background: var(--p-surface-subtle);
+}
+
+.vc-composer.listening {
+  border-color: var(--p-danger-border);
+  box-shadow: 0 0 0 3px var(--p-danger-ring);
+}
+
+.vc-composer textarea {
+  width: 100%;
+  height: 58px;
+  padding: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  color: var(--vc-text);
+  background: transparent;
+  caret-color: var(--vc-accent);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  user-select: text;
+  -webkit-user-select: text;
+  /* 去掉 WKWebView 表单控件原生外观，避免聚焦时露出方形背景/内阴影 */
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.vc-composer textarea::placeholder {
+  color: var(--p-text-muted);
+}
+
+.vc-composer-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vc-model-selector {
+  max-width: 190px;
+  height: 31px;
+  gap: 7px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 7px;
+  color: var(--p-text-secondary);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+}
+
+.vc-model-selector span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 聊天通道路由选择（自动 / 服务器 / 本机 ACP） ─────────── */
+
+.vc-mode-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.vc-mode-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.vc-mode-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 41;
+  min-width: 220px;
+  padding: 6px;
+  border: 1px solid var(--p-border);
+  border-radius: 10px;
+  background: var(--p-surface, #fff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.vc-mode-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--p-surface, #fff);
+  color: var(--p-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vc-mode-option:hover:not(:disabled) {
+  color: var(--p-text);
+  background: var(--p-soft, var(--vc-soft));
+}
+
+.vc-mode-option.active {
+  color: var(--p-accent);
+  font-weight: 500;
+}
+
+.vc-mode-option.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.vc-mode-option-label {
+  font-size: 13px;
+}
+
+.vc-mode-option-hint {
+  font-size: 11px;
+  color: var(--p-text-tertiary, var(--p-text-secondary));
+}
+
+.vc-mode-option.active .vc-mode-option-hint {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.vc-send-actions {
+  gap: 6px;
+}
+
+.vc-mic-button,
+.vc-send-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.vc-mic-button:hover {
+  color: var(--vc-text);
+  background: var(--vc-soft);
+}
+
+.vc-mic-button.active {
+  color: var(--p-danger);
+  background: var(--p-danger-soft);
+}
+
+.vc-send-button {
+  color: #fff;
+  background: var(--vc-accent);
+}
+
+.vc-send-button:hover:not(:disabled) {
+  background: var(--p-accent-hover);
+}
+
+.vc-send-button:disabled {
+  color: #fff;
+  background: var(--p-accent-disabled);
+  cursor: default;
+}
+
+.vc-error,
+.vc-listening-status {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  bottom: 100%;
+  min-height: 28px;
+  padding: 5px 10px;
+  justify-content: center;
+  border-radius: 7px 7px 0 0;
+  font-size: 12px;
+}
+
+.vc-error {
+  color: var(--p-danger);
+  background: var(--p-danger-soft);
+  text-align: center;
+}
+
+.vc-listening-status {
+  gap: 7px;
+  color: var(--p-danger);
+  background: var(--p-danger-soft);
+}
+
+.vc-listening-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--p-danger);
+  animation: vc-recording 1.2s ease-in-out infinite;
+}
+
+@keyframes vc-recording {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@media (max-width: 460px) {
+  .vc-window {
+    border-radius: 10px;
+  }
+
+  .vc-content {
+    padding: 22px 20px;
+  }
+
+  .vc-generated-label {
+    display: none;
+  }
+
+  .vc-composer-wrap {
+    padding: 10px 12px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-message,
+  .vc-caret,
+  .vc-listening-dot {
+    animation: none;
+  }
+}
+
+/* ── ACP 标题栏指示器 ──────────────────────────────── */
+
+.vc-acp-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--p-accent);
+  background: var(--p-accent-soft);
+  pointer-events: none;
+}
+
+/* ── ACP Agent 标签（消息头） ──────────────────────── */
+
+.vc-acp-agent-label {
+  font-size: 12px;
+  color: var(--p-accent);
+  font-weight: 500;
+}
+
+/* ── 懒加载历史消息入口 ──────────────────────────── */
+
+.vc-load-more {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  padding: 10px 0;
+  font-size: 12px;
+  color: var(--p-text-muted);
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+  transition: color var(--p-dur) var(--p-ease), background var(--p-dur) var(--p-ease);
+}
+
+.vc-load-more:hover {
+  color: var(--p-accent);
+  background: var(--p-accent-soft);
+}
+
+.vc-clear-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: var(--p-danger-soft);
+  color: var(--p-text);
+  font-size: 12px;
+}
+
+.vc-clear-confirm span {
+  flex: 1 1 180px;
+}
+
+.vc-clear-confirm button {
+  border: 1px solid var(--p-line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--p-surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+.vc-clear-confirm button:last-child {
+  color: var(--p-danger);
+}
+
+/* ── ACP 权限拦截弹窗 ────────────────────────────────────────── */
+.vc-permission-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .35);
+  backdrop-filter: blur(4px);
+  padding: 20px;
+  animation: vc-perm-fadein 180ms var(--p-ease);
+}
+
+@keyframes vc-perm-fadein {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes vc-perm-scalein {
+  from { opacity: 0; transform: scale(.95) translateY(6px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.vc-permission-card {
+  max-width: 360px;
+  width: 100%;
+  border: 1px solid var(--p-line);
+  border-radius: 12px;
+  background: var(--p-surface);
+  color: var(--p-text);
+  padding: 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .15), 0 0 0 1px rgba(0, 0, 0, .04);
+  animation: vc-perm-scalein 200ms var(--p-ease);
+}
+
+.vc-permission-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.vc-permission-icon {
+  color: var(--p-accent);
+  flex-shrink: 0;
+}
+
+.vc-permission-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--p-text);
+}
+
+.vc-permission-desc {
+  font-size: 13px;
+  color: var(--p-text-muted);
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+
+.vc-permission-tool {
+  display: inline;
+  margin: 0 3px;
+  padding: 2px 6px;
+  background: var(--p-accent-soft);
+  border-radius: 4px;
+  color: var(--p-accent);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.vc-permission-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vc-permission-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vc-permission-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--p-text-muted);
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  padding: 0 2px;
+}
+
+.vc-permission-divider {
+  height: 1px;
+  background: var(--p-line);
+  margin: 2px 0;
+}
+
+.vc-permission-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--p-line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--p-surface);
+  color: var(--p-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease), border-color var(--p-dur) var(--p-ease);
+  text-align: left;
+  line-height: 1.3;
+}
+
+.vc-permission-btn:hover {
+  background: var(--p-fill);
+}
+
+.vc-permission-btn:focus-visible {
+  outline: 2px solid var(--p-accent);
+  outline-offset: -2px;
+  border-color: var(--p-accent);
+}
+
+.vc-permission-btn--once {
+  color: var(--p-accent);
+  border-color: var(--p-accent-border);
+  background: var(--p-accent-soft);
+}
+
+.vc-permission-btn--once:hover {
+  background: var(--p-accent-soft-hover);
+  border-color: var(--p-accent);
+}
+
+.vc-permission-btn--always {
+  color: var(--p-success);
+  border-color: var(--p-success-border);
+  background: var(--p-success-soft);
+}
+
+.vc-permission-btn--always:hover {
+  background: var(--p-success-soft);
+  border-color: var(--p-success);
+}
+
+.vc-permission-btn--other {
+  color: var(--p-text-secondary);
+}
+
+.vc-permission-group--deny .vc-permission-btn,
+.vc-permission-btn--deny {
+  color: var(--p-danger);
+  border-color: var(--p-danger-border);
+  background: var(--p-danger-soft);
+}
+
+.vc-permission-btn--deny:hover {
+  background: var(--p-danger-soft);
+  border-color: var(--p-danger);
+}
+
+/* ── 授权方式下拉（工具栏紧凑按钮） ──────────────────────── */
+.vc-perm-wrap {
+  position: relative;
+}
+
+.vc-perm-btn {
+  color: var(--p-text-muted);
+}
+
+.vc-perm-menu {
+  right: 0;
+  left: auto;
+  min-width: 240px;
+  padding: 6px;
+}
+
+.vc-perm-menu-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--p-text-muted);
+  padding: 6px 10px 8px;
+}
+
+.vc-perm-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--p-text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease);
+  text-align: left;
+  font-family: inherit;
+}
+
+.vc-perm-option:hover {
+  background: var(--p-fill);
+}
+
+.vc-perm-option.active {
+  background: var(--p-accent-soft);
+}
+
+.vc-perm-option:focus-visible {
+  outline: 2px solid var(--p-accent);
+  outline-offset: -1px;
+}
+
+.vc-perm-option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--p-fill);
+  color: var(--p-text-muted);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.vc-perm-option.active .vc-perm-option-icon {
+  background: var(--p-accent-soft-hover);
+  color: var(--p-accent);
+}
+
+.vc-perm-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vc-perm-option-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vc-perm-option-hint {
+  font-size: 11px;
+  color: var(--p-text-muted);
+  line-height: 1.3;
+}
+
+.vc-perm-check {
+  color: var(--p-success);
+  flex-shrink: 0;
+  align-self: center;
+}

@@ -1,0 +1,237 @@
+/* 折跃门 - 浅色主题，尺寸与配色对齐 VoiceChat */
+
+.barrier-break {
+  --bb-text: var(--window-text);
+  --bb-muted: var(--window-muted);
+  --bb-line: var(--window-line);
+  --bb-soft: var(--window-soft);
+  --bb-accent: var(--window-accent);
+}
+
+/* 主体：单列纵向布局 */
+.bb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+/* 载体选择 */
+.bb-carrier {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  background: var(--bb-soft);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.bb-carrier-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--p-text-muted);
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease), color var(--p-dur) var(--p-ease);
+}
+
+.bb-carrier-option:hover:not(:has(input:disabled)) {
+  color: var(--bb-text);
+  background: var(--p-gray-100);
+}
+
+.bb-carrier-option.checked {
+  background: var(--p-surface);
+  color: var(--bb-accent);
+  font-weight: 500;
+}
+
+.bb-carrier-option input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  margin: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bb-carrier-option.checked input {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent);
+}
+
+.bb-carrier-option.checked input::after {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  display: block;
+}
+
+.bb-carrier-option input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* 文件拖放区 */
+.bb-file-drop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--p-line-strong);
+  border-radius: 6px;
+  background: var(--p-surface);
+  cursor: pointer;
+  transition: border-color var(--p-dur) var(--p-ease), background var(--p-dur) var(--p-ease);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.bb-file-drop:hover {
+  border-color: var(--bb-accent);
+  background: var(--p-accent-soft);
+}
+
+.bb-file-drop input {
+  display: none;
+}
+
+.bb-file-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--bb-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-file-size {
+  font-size: 11px;
+  color: var(--bb-muted);
+  flex-shrink: 0;
+}
+
+/* 设置项：水平排列 */
+.bb-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  flex-shrink: 0;
+}
+
+.bb-settings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--p-text-secondary);
+}
+
+.bb-rate {
+  font-size: 12px;
+  color: var(--p-text-secondary);
+}
+
+.bb-settings select {
+  padding: 4px 6px;
+  background: var(--p-surface);
+  border: 1px solid var(--bb-line);
+  border-radius: 6px;
+  color: var(--bb-text);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.bb-settings select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 错误提示 */
+.bb-error {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.bb-actions {
+  flex-shrink: 0;
+}
+
+/* 主要/危险操作按钮 */
+.bb-start,
+.bb-stop {
+  font-size: 18px;
+  padding: 8px;
+  border-radius: 8px;
+  min-width: unset;
+  line-height: 1;
+}
+
+.bb-start:hover:not(:disabled) {
+  background: var(--p-accent-hover);
+}
+
+.bb-status {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--p-gray-300);
+  flex-shrink: 0;
+}
+
+.bb-status.live {
+  background: var(--p-success);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.bb-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: "SF Mono", Monaco, monospace;
+  font-size: 12px;
+  color: var(--bb-accent);
+}
+
+.bb-meta-stat {
+  font-weight: 600;
+}
+
+.bb-meta-sep {
+  color: var(--bb-line);
+  font-weight: 400;
+}
+
+.bb-frame {
+  font-family: "SF Mono", Monaco, monospace;
+  font-size: 12px;
+  color: var(--bb-accent);
+  background: var(--bb-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}

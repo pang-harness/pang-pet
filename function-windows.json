@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "note": "功能窗口注册表：Rust 侧 include_str! 与前端 import 共用同一份定义，新增页面只需在此登记。",
+  "size": {
+    "width": 420,
+    "height": 520,
+    "minWidth": 420,
+    "minHeight": 360
+  },
+  "onboarding": "settings",
+  "petDefault": "voice-chat",
+  "windows": [
+    {
+      "label": "voice-chat",
+      "title": "语音对话",
+      "hash": "voice-chat",
+      "aliases": [],
+      "tray": {
+        "group": "root",
+        "text": "聊天"
+      },
+      "contextMenu": false,
+      "close": "stop-recording"
+    },
+    {
+      "label": "settings",
+      "title": "设置",
+      "hash": "settings",
+      "aliases": ["wakeword-settings"],
+      "tray": {
+        "group": "root",
+        "text": "设置"
+      },
+      "contextMenu": true,
+      "close": "hide"
+    },
+    {
+      "label": "barrier-break",
+      "title": "折跃门",
+      "hash": "barrier-break",
+      "aliases": [],
+      "tray": {
+        "group": "more",
+        "text": "折跃门"
+      },
+      "contextMenu": false,
+      "beta": true,
+      "close": "hide",
+      "size": {
+        "width": 420,
+        "height": 220,
+        "minWidth": 420,
+        "minHeight": 220
+      }
+    },
+    {
+      "label": "qr-display",
+      "title": "二维码",
+      "hash": "qr-display",
+      "aliases": [],
+      "tray": null,
+      "contextMenu": false,
+      "close": "hide"
+    },
+    {
+      "label": "lan-transfer",
+      "title": "传送门",
+      "hash": "lan-transfer",
+      "aliases": [],
+      "tray": {
+        "group": "more",
+        "text": "传送门"
+      },
+      "contextMenu": false,
+      "beta": true,
+      "close": "keep-transfer"
+    }
+  ]
+}

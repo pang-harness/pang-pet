@@ -1,0 +1,151 @@
+/**
+ * 工具调用卡片样式
+ *
+ * 形态差异只体现在左侧色条与角标上（terminal / diff / read / search /
+ * generic），状态只影响角标配色，避免每新增一种工具就加一套样式。
+ * 色值一律取自 theme.css 的语义令牌。
+ */
+
+.tool-card {
+  margin-top: 6px;
+  border: 1px solid var(--p-line);
+  border-left: 3px solid var(--p-line-strong);
+  border-radius: var(--p-radius-sm);
+  background: var(--p-surface);
+  overflow: hidden;
+}
+
+.tool-card--terminal { border-left-color: var(--p-gray-800); }
+.tool-card--diff     { border-left-color: var(--p-accent); }
+.tool-card--read     { border-left-color: var(--p-success); }
+.tool-card--search   { border-left-color: var(--p-warning); }
+
+.tool-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.tool-card-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--p-radius-xs);
+  background: var(--p-fill);
+  color: var(--p-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tool-card--terminal .tool-card-kind {
+  background: var(--p-gray-800);
+  color: var(--p-text-on-fill);
+}
+
+.tool-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--p-text-secondary);
+}
+
+.tool-card-status {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--p-text-muted);
+}
+
+.tool-card--running .tool-card-status { color: var(--p-accent); }
+.tool-card--success .tool-card-status { color: var(--p-success); }
+.tool-card--failed  .tool-card-status { color: var(--p-danger); }
+.tool-card--cancelled .tool-card-status { color: var(--p-text-disabled); }
+
+/* ── 详情折叠 ─────────────────────────────────────────── */
+
+.tool-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--p-line);
+  background: var(--p-canvas);
+  color: var(--p-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tool-card-summary:hover { color: var(--p-text); }
+
+.tool-card-details[open] .tool-card-caret { transform: rotate(180deg); }
+
+.tool-card-output,
+.tool-card-input-body,
+.tool-card-diff-body {
+  margin: 0;
+  padding: 8px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--p-canvas);
+  color: var(--p-text-secondary);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-card-input {
+  border-top: 1px dashed var(--p-line);
+  padding: 6px 8px 8px;
+  background: var(--p-surface-subtle);
+}
+
+.tool-card-input-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--p-text-muted);
+  font-size: 10px;
+}
+
+.tool-card-input-body {
+  padding: 0;
+  max-height: 180px;
+  background: transparent;
+}
+
+/* ── diff 着色 ────────────────────────────────────────── */
+
+.tool-card-diff-stats {
+  display: flex;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--p-canvas);
+  font-size: 10px;
+  font-family: var(--p-font-mono);
+}
+
+.tool-card-diff-add { color: var(--p-success); }
+.tool-card-diff-remove { color: var(--p-danger); }
+
+.tool-card-diff-body { padding: 0 8px 8px; }
+
+.tool-card-diff-line { display: inline; }
+
+.tool-card-diff-line--add {
+  color: var(--p-success);
+  background: var(--p-success-soft);
+}
+
+.tool-card-diff-line--remove {
+  color: var(--p-danger);
+  background: var(--p-danger-soft);
+}
+
+.tool-card-diff-line--context { color: var(--p-text-muted); }

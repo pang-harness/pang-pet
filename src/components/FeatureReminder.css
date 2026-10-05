@@ -1,0 +1,103 @@
+/**
+ * 版本更新亮点卡片样式
+ *
+ * 桌宠窗口只有 236×244 且背景透明，卡片必须窄而紧凑；色值一律取
+ * theme.css 语义令牌，与功能窗口保持同一套视觉。
+ */
+
+/* 浮层本身不接收鼠标，避免挡住桌宠的拖动区域；只有卡片可点。 */
+.pet-reminder-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  pointer-events: none;
+}
+
+.pet-reminder-layer > * {
+  pointer-events: auto;
+}
+
+.feature-reminder {
+  width: min(212px, 100%);
+  padding: 10px 12px 8px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius-md);
+  box-shadow: var(--p-shadow-md);
+  animation: feature-reminder-in var(--p-dur-slow) var(--p-ease);
+}
+
+@keyframes feature-reminder-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.feature-reminder-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.feature-reminder-badge {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: var(--p-radius-xs);
+  background: var(--p-accent);
+  color: var(--p-text-on-fill);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.feature-reminder-title {
+  color: var(--p-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feature-reminder-list {
+  margin: 0;
+  padding-left: 14px;
+  color: var(--p-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.feature-reminder-list li + li {
+  margin-top: 2px;
+}
+
+.feature-reminder-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.feature-reminder-version {
+  color: var(--p-text-muted);
+  font-size: 10px;
+}
+
+.feature-reminder-dismiss {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--p-accent-border);
+  border-radius: var(--p-radius-pill);
+  background: var(--p-accent-soft);
+  color: var(--p-accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--p-dur-fast) var(--p-ease);
+}
+
+.feature-reminder-dismiss:hover {
+  background: var(--p-accent-soft-hover);
+}

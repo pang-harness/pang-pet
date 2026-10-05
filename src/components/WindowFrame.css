@@ -1,0 +1,80 @@
+/* 功能窗口共用外框：58px 标题栏 + 独立滚动内容区 + 14px 圆角阴影
+   ── 本文件只负责结构，颜色一律取自 theme.css 的设计令牌。
+   --window-* 保留为兼容层：页面 CSS 里已有的引用不用改。 */
+.pang-window {
+  --window-text: var(--p-text);
+  --window-muted: var(--p-text-secondary);
+  --window-line: var(--p-line);
+  --window-soft: var(--p-fill);
+  --window-accent: var(--p-accent);
+  --window-header-height: 58px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--window-text);
+  background: var(--p-surface);
+  border: 1px solid var(--p-line);
+  border-radius: var(--p-radius-lg);
+  /* 扁平化：浮窗仅保留极轻的层级阴影，弃用过重的 Elevation-4 */
+  box-shadow: var(--p-shadow-sm);
+  font-family: var(--p-font);
+}
+
+.pang-window-header {
+  height: var(--window-header-height);
+  flex: 0 0 var(--window-header-height);
+  padding: 0 14px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pang-gap, 12px);
+  /* 标题栏比内容区暗一档，把「可拖拽的帽子」和「要读的内容」分成两层；
+     扁平化：弃用渐变，改为纯色表面。 */
+  background: var(--p-gray-50);
+  border-bottom: 1px solid var(--window-line);
+  cursor: grab;
+}
+.pang-window-header:active { cursor: grabbing; }
+.pang-window-title {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pang-window-actions { display: flex; flex-shrink: 0; gap: 4px; }
+.pang-window-button {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--p-radius-sm);
+  background: transparent;
+  color: var(--p-text-muted);
+  cursor: pointer;
+  transition: background var(--p-dur) var(--p-ease), color var(--p-dur) var(--p-ease);
+}
+.pang-window-button:hover:not(:disabled), .pang-window-button.active {
+  color: var(--p-text);
+  background: var(--p-fill-hover);
+}
+.pang-window-button:active:not(:disabled) {
+  background: var(--p-fill-active);
+}
+.pang-window-button:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 1px; }
+.pang-window-button:disabled { cursor: default; opacity: .5; }
+
+/* 内容区：固定标题栏不被挤压，滚动由各页面自己的区域负责 */
+.pang-window-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
