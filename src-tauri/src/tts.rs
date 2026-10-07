@@ -41,11 +41,12 @@ pub struct TtsPlayResult {
 }
 
 /// 可选用的离线 TTS 引擎。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum TtsEngine {
     /// Matcha(声学模型) + Vocos(声码器)，中文专精，音质自然。
     Matcha,
     /// VITS + MeloTTS（中英混读），中文发音自然，44.1kHz 采样。
+    #[default]
     Melo,
     /// VITS-Piper（zh_CN-huayan 中文男声），espeak-ng 音素化，轻量。
     Piper,
@@ -70,11 +71,11 @@ impl TtsEngine {
     }
 }
 
-impl Default for TtsEngine {
-    fn default() -> Self {
-        TtsEngine::Melo
-    }
-}
+type IdleCallback = Arc<dyn Fn() + Send + Sync>;
+type SynthesizedAudio = (Vec<f32>, u32);
+type PreloadedAudio = (Vec<f32>, u32, u64);
+type PlaybackPreload = (Option<TtsCommand>, Option<PreloadedAudio>);
+type SynthHandle = std::thread::JoinHandle<Result<SynthesizedAudio>>;
 
 #[derive(Clone)]
 pub struct TtsService {
@@ -91,7 +92,7 @@ pub struct TtsService {
     /// 入队但尚未处理完的句子数：归零 + 刚播完 → 触发 on_idle（Cooldown）。
     pending_count: Arc<AtomicU64>,
     /// 队列空闲回调（如触发 AudioInputService 进入 Cooldown）。
-    on_idle: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    on_idle: Arc<Mutex<Option<IdleCallback>>>,
     /// 最近一次合成/播放的结构化结果，供查询命令返回给前端用于诊断与展示。
     last_result: Arc<Mutex<Option<TtsPlayResult>>>,
 }
@@ -159,8 +160,7 @@ impl TtsService {
                 .compare_exchange(current, current - 1, Ordering::SeqCst, Ordering::SeqCst)
                 .is_ok()
             {
-                should_idle =
-                    current == 1 && epoch == self.queue_epoch.load(Ordering::SeqCst);
+                should_idle = current == 1 && epoch == self.queue_epoch.load(Ordering::SeqCst);
                 break;
             }
         }
@@ -203,12 +203,20 @@ impl TtsService {
                         ) {
                             Ok((maybe_cmd, pre_synth_audio)) => {
                                 let duration = next_samples.len() as f32 / next_rate as f32;
-                                service.record_result(next_rate, duration, TtsPlayState::Finished, None);
+                                service.record_result(
+                                    next_rate,
+                                    duration,
+                                    TtsPlayState::Finished,
+                                    None,
+                                );
                                 service.decrement_pending(next_epoch);
                                 // 优先使用后台合成线程返回的预合成音频
                                 if let Some((s, r, ep)) = pre_synth_audio {
                                     if ep == service.queue_epoch.load(Ordering::SeqCst) {
-                                        let gen = service.playback_generation.fetch_add(1, Ordering::SeqCst) + 1;
+                                        let gen = service
+                                            .playback_generation
+                                            .fetch_add(1, Ordering::SeqCst)
+                                            + 1;
                                         pre_synth = Some((s, r, gen, ep));
                                         continue; // 继续播放预合成
                                     } else {
@@ -217,7 +225,9 @@ impl TtsService {
                                 }
                                 // 若播放期间又预取到命令（且无预合成结果），走旧路径
                                 if let Some(TtsCommand::Speak { text, epoch }) = maybe_cmd {
-                                    if pre_synth.is_none() && epoch == service.queue_epoch.load(Ordering::SeqCst) {
+                                    if pre_synth.is_none()
+                                        && epoch == service.queue_epoch.load(Ordering::SeqCst)
+                                    {
                                         match service.synth_audio(&text, epoch) {
                                             Ok((s, r, g)) => {
                                                 pre_synth = Some((s, r, g, epoch));
@@ -236,7 +246,9 @@ impl TtsService {
                             Err(e) => {
                                 let duration = next_samples.len() as f32 / next_rate as f32;
                                 service.record_result(
-                                    next_rate, duration, TtsPlayState::Failed,
+                                    next_rate,
+                                    duration,
+                                    TtsPlayState::Failed,
                                     Some(crate::tts::classify_play_error(&e)),
                                 );
                                 crate::plog!("[Pang] TTS 流式播放失败: {}", e);
@@ -280,17 +292,28 @@ impl TtsService {
                                 // 优先使用后台合成的结果
                                 if let Some((s, r, ep)) = pre_synth_audio {
                                     if ep == service.queue_epoch.load(Ordering::SeqCst) {
-                                        let gen = service.playback_generation.fetch_add(1, Ordering::SeqCst) + 1;
+                                        let gen = service
+                                            .playback_generation
+                                            .fetch_add(1, Ordering::SeqCst)
+                                            + 1;
                                         pre_synth = Some((s, r, gen, ep));
                                     } else {
                                         service.decrement_pending(ep);
                                     }
                                 }
                                 // 若无预合成结果但有命令，走旧同步合成路径
-                                if let Some(TtsCommand::Speak { text: next_text, epoch: next_epoch }) = maybe_cmd {
-                                    if pre_synth.is_none() && next_epoch == service.queue_epoch.load(Ordering::SeqCst) {
+                                if let Some(TtsCommand::Speak {
+                                    text: next_text,
+                                    epoch: next_epoch,
+                                }) = maybe_cmd
+                                {
+                                    if pre_synth.is_none()
+                                        && next_epoch == service.queue_epoch.load(Ordering::SeqCst)
+                                    {
                                         match service.synth_audio(&next_text, next_epoch) {
-                                            Ok((s, r, g)) => pre_synth = Some((s, r, g, next_epoch)),
+                                            Ok((s, r, g)) => {
+                                                pre_synth = Some((s, r, g, next_epoch))
+                                            }
                                             Err(e) => {
                                                 service.decrement_pending(next_epoch);
                                                 crate::plog!("[Pang] TTS 预合成失败: {}", e);
@@ -304,7 +327,9 @@ impl TtsService {
                             Err(e) => {
                                 let duration = samples.len() as f32 / rate as f32;
                                 service.record_result(
-                                    rate, duration, TtsPlayState::Failed,
+                                    rate,
+                                    duration,
+                                    TtsPlayState::Failed,
                                     Some(crate::tts::classify_play_error(&e)),
                                 );
                                 crate::plog!("[Pang] TTS 流式播放失败: {}", e);
@@ -427,35 +452,6 @@ impl TtsService {
         Ok((samples, sample_rate, generation))
     }
 
-    /// 合成+播放（无预加载）。内部直接调 synth_audio + play_with_preload(None)。
-    fn synth_and_play(&self, clean_text: &str, epoch: u64) -> Result<()> {
-        let (samples, sample_rate, generation) = self.synth_audio(clean_text, epoch)?;
-
-        // 记录"正在播放"状态
-        {
-            let duration = samples.len() as f32 / sample_rate as f32;
-            self.record_result(sample_rate, duration, TtsPlayState::Playing, None);
-        }
-
-        match self.play_with_preload(&samples, sample_rate, generation, None) {
-            Ok((_cmd, _pre_synth)) => {
-                let duration = samples.len() as f32 / sample_rate as f32;
-                self.record_result(sample_rate, duration, TtsPlayState::Finished, None);
-                Ok(())
-            }
-            Err(e) => {
-                let duration = samples.len() as f32 / sample_rate as f32;
-                self.record_result(
-                    sample_rate,
-                    duration,
-                    TtsPlayState::Failed,
-                    Some(crate::tts::classify_play_error(&e)),
-                );
-                Err(anyhow!("音频播放异常: {e}"))
-            }
-        }
-    }
-
     /// 记录一次 `synth_and_play` 的最终结果（引擎恒为当前生效引擎）。
     fn record_result(
         &self,
@@ -491,7 +487,7 @@ impl TtsService {
         sid: i32,
         text: String,
         epoch: u64,
-    ) -> std::thread::JoinHandle<Result<(Vec<f32>, u32)>> {
+    ) -> std::thread::JoinHandle<Result<SynthesizedAudio>> {
         std::thread::spawn(move || {
             let (samples, sample_rate) = {
                 let tts_guard = tts.lock().map_err(|_| anyhow!("TTS 引擎状态异常"))?;
@@ -525,7 +521,7 @@ impl TtsService {
         source_rate: u32,
         generation: u64,
         rx: Option<&mpsc::Receiver<TtsCommand>>,
-    ) -> Result<(Option<TtsCommand>, Option<(Vec<f32>, u32, u64)>)> {
+    ) -> Result<PlaybackPreload> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -583,7 +579,7 @@ impl TtsService {
 
         let mut pre_cmd: Option<TtsCommand> = None;
         let mut synth_epoch: Option<u64> = None;
-        let mut synth_handle: Option<std::thread::JoinHandle<Result<(Vec<f32>, u32)>>> = None;
+        let mut synth_handle: Option<SynthHandle> = None;
         for i in 0..steps {
             let cur_gen = self.playback_generation.load(Ordering::Relaxed);
             if cur_gen != generation {
@@ -597,7 +593,7 @@ impl TtsService {
                 break; // 被取消
             }
             // 播放等待期间尝试预取下一句（仅当 rx 提供且尚未预取到命令时）
-            if let Some(ref rx) = rx {
+            if let Some(rx) = rx {
                 if pre_cmd.is_none() {
                     if let Ok(cmd) = rx.recv_timeout(std::time::Duration::from_millis(50)) {
                         // 收到 Speak 命令时立即后台启动合成，与当前播放并行
@@ -625,23 +621,20 @@ impl TtsService {
         drop(stream);
 
         // Join 后台合成线程，拿到预合成的音频（不含 gen，播放时由 worker 分配）
-        let pre_synth = synth_handle
-            .and_then(|h| {
-                match h.join() {
-                    Ok(Ok((samples, rate))) => {
-                        crate::plog!("[Pang] TTS 后台合成完成: {} 采样", samples.len());
-                        Some((samples, rate, synth_epoch?))
-                    }
-                    Ok(Err(e)) => {
-                        crate::plog!("[Pang] TTS 后台合成失败: {}", e);
-                        None
-                    }
-                    Err(_) => {
-                        crate::plog!("[Pang] TTS 后台合成线程 panic");
-                        None
-                    }
-                }
-            });
+        let pre_synth = synth_handle.and_then(|h| match h.join() {
+            Ok(Ok((samples, rate))) => {
+                crate::plog!("[Pang] TTS 后台合成完成: {} 采样", samples.len());
+                Some((samples, rate, synth_epoch?))
+            }
+            Ok(Err(e)) => {
+                crate::plog!("[Pang] TTS 后台合成失败: {}", e);
+                None
+            }
+            Err(_) => {
+                crate::plog!("[Pang] TTS 后台合成线程 panic");
+                None
+            }
+        });
 
         Ok((pre_cmd, pre_synth))
     }
@@ -755,9 +748,7 @@ fn build_engine_config(models_dir: &Path, engine: TtsEngine) -> Result<OfflineTt
                 ),
                 tokens: Some(dir.join("tokens.txt").to_string_lossy().into_owned()),
                 // espeak-ng 音素数据目录（模型包自带）。
-                data_dir: Some(
-                    dir.join("espeak-ng-data").to_string_lossy().into_owned(),
-                ),
+                data_dir: Some(dir.join("espeak-ng-data").to_string_lossy().into_owned()),
                 ..Default::default()
             };
         }
@@ -785,9 +776,7 @@ fn resample_linear(samples: &[f32], source_rate: u32, target_rate: u32) -> Vec<f
 /// 依据播放错误信息返回稳定的分类错误码，供前端诊断面板做可读展示。
 fn classify_play_error(err: &dyn std::fmt::Display) -> String {
     let msg = err.to_string().to_ascii_lowercase();
-    if msg.contains("找不到默认音频输出设备")
-        || msg.contains("default_output_device")
-    {
+    if msg.contains("找不到默认音频输出设备") || msg.contains("default_output_device") {
         "output_device_unavailable".to_string()
     } else if msg.contains("sample") || msg.contains("输出格式") {
         "unsupported_output_format".to_string()

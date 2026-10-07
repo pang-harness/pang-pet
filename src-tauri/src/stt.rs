@@ -5,16 +5,28 @@ use sherpa_onnx::{
 };
 use std::sync::{
     atomic::{AtomicU32, Ordering},
+    mpsc::{self, SyncSender, TrySendError},
     Arc, Mutex,
 };
 use tauri::{AppHandle, Emitter};
 
 pub type VoiceActivityCallback = Arc<dyn Fn() + Send + Sync>;
 
+const REFINEMENT_QUEUE_CAPACITY: usize = 8;
+
+struct RefinementJob {
+    samples: Vec<f32>,
+    sample_rate: u32,
+    streaming_text: String,
+    event: &'static str,
+    generation: u64,
+}
+
 pub struct OnlineSttService {
     recognizer: Arc<OnlineRecognizer>,
     stream: Arc<Mutex<OnlineStream>>,
-    refinement_recognizer: Option<OfflineRecognizer>,
+    refinement_tx: Option<SyncSender<RefinementJob>>,
+    refinement_generation: Arc<Mutex<u64>>,
     segment_audio: Arc<Mutex<Vec<f32>>>,
     sample_rate: AtomicU32,
     app_handle: AppHandle,
@@ -60,12 +72,45 @@ impl OnlineSttService {
             .ok_or_else(|| anyhow!("Failed to create Sherpa-ONNX recognizer"))?;
 
         let refinement_recognizer = create_refinement_recognizer(refinement_model_dir);
+        let refinement_generation = Arc::new(Mutex::new(0_u64));
+        let (refinement_tx, refinement_rx) =
+            mpsc::sync_channel::<RefinementJob>(REFINEMENT_QUEUE_CAPACITY);
+        let worker_generation = Arc::clone(&refinement_generation);
+        let worker_app = app_handle.clone();
+        std::thread::Builder::new()
+            .name("stt-refinement".to_string())
+            .spawn(move || {
+                while let Ok(job) = refinement_rx.recv() {
+                    let refined_text = refinement_recognizer
+                        .as_ref()
+                        .and_then(|recognizer| {
+                            let stream = recognizer.create_stream();
+                            stream.accept_waveform(job.sample_rate as i32, &job.samples);
+                            recognizer.decode(&stream);
+                            stream.get_result().map(|result| result.text)
+                        })
+                        .filter(|text| !text.trim().is_empty());
+                    let text = refined_text
+                        .as_deref()
+                        .unwrap_or(&job.streaming_text)
+                        .trim();
+                    let generation = worker_generation
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if !text.is_empty() && *generation == job.generation {
+                        // 与 reset 共用锁：reset 返回后，旧任务不可能再越过此处 emit。
+                        let _ = worker_app.emit(job.event, text.to_string());
+                    }
+                }
+            })
+            .map_err(|error| anyhow!("Failed to start STT refinement worker: {error}"))?;
         let stream = recognizer.create_stream();
 
         Ok(Self {
             recognizer: Arc::new(recognizer),
             stream: Arc::new(Mutex::new(stream)),
-            refinement_recognizer,
+            refinement_tx: Some(refinement_tx),
+            refinement_generation,
             segment_audio: Arc::new(Mutex::new(Vec::new())),
             sample_rate: AtomicU32::new(16000),
             app_handle,
@@ -141,13 +186,24 @@ impl OnlineSttService {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         *stream_guard = self.recognizer.create_stream();
-        self.last_partial.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.last_partial
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         crate::plog!("[STT] current utterance finished");
     }
 
     /// 静默重置 STT 流与音频缓冲，不产出任何识别结果。
     /// 用于 TTS 播报开始时清空之前残留的音频特征，防止回声被识别。
     pub fn reset(&self) {
+        // 先使所有已排队/正在推理的任务失效；worker 在 emit 前会再次核对代次。
+        {
+            let mut generation = self
+                .refinement_generation
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *generation = (*generation).wrapping_add(1);
+        }
         let mut segment_guard = self
             .segment_audio
             .lock()
@@ -158,7 +214,10 @@ impl OnlineSttService {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         *stream_guard = self.recognizer.create_stream();
-        self.last_partial.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.last_partial
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         crate::plog!("[STT] stream reset (silent)");
     }
 
@@ -176,7 +235,10 @@ impl OnlineSttService {
                     }
                 }
                 self.recognizer.reset(stream);
-                self.last_partial.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                self.last_partial
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clear();
                 break;
             }
         }
@@ -208,23 +270,30 @@ impl OnlineSttService {
         samples: &[f32],
         sample_rate: u32,
         streaming_text: &str,
-        event: &str,
+        event: &'static str,
     ) {
-        let refined_text = self
-            .refinement_recognizer
-            .as_ref()
-            .and_then(|recognizer| {
-                let stream = recognizer.create_stream();
-                stream.accept_waveform(sample_rate as i32, samples);
-                recognizer.decode(&stream);
-                stream.get_result().map(|result| result.text)
-            })
-            .filter(|text| !text.trim().is_empty());
-
-        let text = refined_text.as_deref().unwrap_or(streaming_text).trim();
-
-        if !text.is_empty() {
-            let _ = self.app_handle.emit(event, text.to_string());
+        let job = RefinementJob {
+            samples: samples.to_vec(),
+            sample_rate,
+            streaming_text: streaming_text.to_string(),
+            event,
+            generation: *self
+                .refinement_generation
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        };
+        let Some(tx) = &self.refinement_tx else {
+            return;
+        };
+        match tx.try_send(job) {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => {
+                // 采集线程绝不能等待离线推理；有界队列也避免异常输入无限吃内存。
+                crate::plog!("[STT] refinement queue full, dropping newest result");
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                crate::plog!("[STT] refinement worker disconnected");
+            }
         }
     }
 }

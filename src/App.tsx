@@ -46,6 +46,7 @@ import {
 import { syncPetConfig } from "./core/petConfigSync";
 import { STORAGE_KEYS } from "./state/deps";
 import { usePetWebSocket } from "./hooks/usePetWebSocket";
+import { clearReactionTimer, replaceReactionTimer } from "./core/reactionTimer";
 import "./App.css";
 
 /** 关闭窗口前的业务收尾；隐藏窗口由 WindowFrame 统一完成。 */
@@ -257,23 +258,21 @@ function PetView() {
 
   // ---- 辅助：应用一个 Reaction ----
   const applyReaction = (r: Reaction, message?: string) => {
-    if (reactionTimer.current != null) {
-      clearTimeout(reactionTimer.current);
-      reactionTimer.current = null;
-    }
+    clearReactionTimer(reactionTimer);
     const config = reactionMap[r];
     setReaction(r);
     setBubble(message ?? config.bubble);
     if (config.duration != null) {
-      reactionTimer.current = window.setTimeout(() => {
+      replaceReactionTimer(reactionTimer, () => {
         setReaction("idle");
         setBubble(undefined);
-        reactionTimer.current = null;
       }, config.duration);
     }
   };
   const applyReactionRef = useRef(applyReaction);
   applyReactionRef.current = applyReaction;
+
+  useEffect(() => () => clearReactionTimer(reactionTimer), []);
 
   // 包含 1x 的启动恢复；尺寸切换统一提交到窗口。
   useEffect(() => {

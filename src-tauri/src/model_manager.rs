@@ -298,7 +298,10 @@ pub fn wait_download_lock() -> Result<File> {
             return Ok(lock);
         }
         if waited >= MAX_WAIT_MS {
-            return Err(anyhow!("等待下载锁超时（已等待 {} 分钟），请检查是否有其他下载进程卡死", MAX_WAIT_MS / 60_000));
+            return Err(anyhow!(
+                "等待下载锁超时（已等待 {} 分钟），请检查是否有其他下载进程卡死",
+                MAX_WAIT_MS / 60_000
+            ));
         }
         std::thread::sleep(std::time::Duration::from_millis(INTERVAL_MS));
         waited += INTERVAL_MS;
@@ -324,7 +327,9 @@ fn tts_model_dirs(engine: crate::tts::TtsEngine) -> &'static [&'static str] {
 
 /// 用户选择哪个引擎，就只处理该引擎的模型，复用下载锁、校验和进度事件。
 pub fn ensure_tts_models(app: &AppHandle, engine: crate::tts::TtsEngine) -> Result<()> {
-    ensure_models_matching(app, |model| tts_model_dirs(engine).contains(&model.dir_name))
+    ensure_models_matching(app, |model| {
+        tts_model_dirs(engine).contains(&model.dir_name)
+    })
 }
 
 fn ensure_models_matching(app: &AppHandle, include: impl Fn(&ModelInfo) -> bool) -> Result<()> {
@@ -353,7 +358,15 @@ fn ensure_models_matching(app: &AppHandle, include: impl Fn(&ModelInfo) -> bool)
         }
         downloaded_count += 1;
         if let Err(error) = download_and_extract(app, model, &root, *index, total) {
-            emit_progress(app, model.name, *index, total, "error", 0.0, Some(&format!("{error:#}")));
+            emit_progress(
+                app,
+                model.name,
+                *index,
+                total,
+                "error",
+                0.0,
+                Some(&format!("{error:#}")),
+            );
             return Err(error);
         }
     }
@@ -384,8 +397,7 @@ fn model_ready_fast(root: &Path, model: &ModelInfo) -> bool {
     // 快路径：标记存在且所有必填文件长度与清单一致 → 就绪。
     if mark_path.is_file() {
         let lengths_match = model.required_files.iter().all(|(name, size, _)| {
-            fs::metadata(dir.join(name))
-                .is_ok_and(|meta| meta.is_file() && meta.len() == *size)
+            fs::metadata(dir.join(name)).is_ok_and(|meta| meta.is_file() && meta.len() == *size)
         });
         if lengths_match {
             return true;
@@ -406,8 +418,7 @@ fn model_ready_fast(root: &Path, model: &ModelInfo) -> bool {
 fn model_ready_full(root: &Path, model: &ModelInfo) -> bool {
     let dir = root.join(model.dir_name);
     model.required_files.iter().all(|(name, size, _)| {
-        fs::metadata(dir.join(name))
-            .is_ok_and(|meta| meta.is_file() && meta.len() == *size)
+        fs::metadata(dir.join(name)).is_ok_and(|meta| meta.is_file() && meta.len() == *size)
     }) && model.required_files.iter().all(|(name, _, expected)| {
         sha256_file(&dir.join(name)).is_ok_and(|actual| actual == *expected)
     })
@@ -446,7 +457,15 @@ fn download_and_extract(
         |attempt, error| {
             let message = format!("第 {attempt}/3 次失败，稍后自动重试：{error:#}");
             crate::plog!("[model] {}：{message}", model.name);
-            emit_progress(app, model.name, index, total, "retrying", 0.0, Some(&message));
+            emit_progress(
+                app,
+                model.name,
+                index,
+                total,
+                "retrying",
+                0.0,
+                Some(&message),
+            );
             std::thread::sleep(std::time::Duration::from_secs(2u64.pow(attempt as u32)));
         },
     )
@@ -473,7 +492,10 @@ fn retry_model_operation<T>(
 
 /// 不依赖错误文案判断：404/鉴权错误立即失败，超时、429、5xx 等允许重试。
 pub fn download_error_retryable(error: &anyhow::Error) -> bool {
-    if let Some(status) = error.downcast_ref::<reqwest::Error>().and_then(|e| e.status()) {
+    if let Some(status) = error
+        .downcast_ref::<reqwest::Error>()
+        .and_then(|e| e.status())
+    {
         return status.is_server_error() || matches!(status.as_u16(), 408 | 429);
     }
     if let Some(error) = error.downcast_ref::<std::io::Error>() {
@@ -544,7 +566,7 @@ fn deploy_single_file(source: &Path, dest: &Path, model: &ModelInfo) -> Result<(
     let staging = tempfile::tempdir_in(dest)?;
     let staged_model = staging.path().join(model.dir_name);
     fs::create_dir_all(&staged_model)?;
-    
+
     // 单文件包按清单中的文件名部署。
     if let Some((req_name, _, _)) = model.required_files.first() {
         fs::copy(source, staged_model.join(req_name))?;
@@ -587,6 +609,9 @@ fn download_file<F>(url: &str, dest: &Path, on_progress: F) -> Result<()>
 where
     F: Fn(u64, u64),
 {
+    // reqwest 使用 rustls-no-provider；进程内首次创建客户端前显式安装 ring。
+    // install_default 是进程级一次性操作，已由其他线程安装时忽略返回错误即可。
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let parent = dest
         .parent()
         .ok_or_else(|| anyhow!("下载路径缺少父目录"))?
@@ -628,14 +653,11 @@ where
 
     let mut buf = vec![0u8; 128 * 1024]; // 128KB 缓冲
     loop {
-        let n = reader
-            .read(&mut buf)
-            .context("读取下载数据失败")?;
+        let n = reader.read(&mut buf).context("读取下载数据失败")?;
         if n == 0 {
             break;
         }
-        file.write_all(&buf[..n])
-            .context("写入下载文件失败")?;
+        file.write_all(&buf[..n]).context("写入下载文件失败")?;
         downloaded += n as u64;
         on_progress(downloaded, total_size);
     }
@@ -657,7 +679,9 @@ fn extract_tarbz2(tarball: &Path, dest: &Path, model: &ModelInfo) -> Result<()> 
 
     // 解压永远不写正式目录；中断/失败时原模型仍完整，半成品不会被就绪检查发现。
     let staging = tempfile::tempdir_in(dest)?;
-    archive.unpack(staging.path()).context("解压模型压缩包失败")?;
+    archive
+        .unpack(staging.path())
+        .context("解压模型压缩包失败")?;
     // tar 结束标记可能早于 bzip2 结束；读到流尾以验证压缩包完整性。
     std::io::copy(&mut archive.into_inner(), &mut std::io::sink())?;
     if !model_ready_full(staging.path(), model) {
@@ -738,10 +762,14 @@ mod tests {
         use crate::tts::TtsEngine;
         for (engine, expected) in [
             (TtsEngine::Melo, vec!["vits-melo-tts-zh_en"]),
-            (TtsEngine::Matcha, vec!["matcha-icefall-zh-baker", "vocos-22khz-univ"]),
+            (
+                TtsEngine::Matcha,
+                vec!["matcha-icefall-zh-baker", "vocos-22khz-univ"],
+            ),
             (TtsEngine::Piper, vec!["vits-piper-zh_CN-huayan-medium"]),
         ] {
-            let selected: Vec<_> = MODELS.iter()
+            let selected: Vec<_> = MODELS
+                .iter()
                 .filter(|m| tts_model_dirs(engine).contains(&m.dir_name))
                 .map(|m| m.dir_name)
                 .collect();
@@ -874,7 +902,8 @@ mod tests {
                 retries.push(attempt);
                 assert!(model_ready_full(root.path(), &SAMPLE));
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(attempts, 3);
         assert_eq!(retries, vec![1, 2]);
         assert!(model_ready_full(root.path(), &SAMPLE));
@@ -895,7 +924,9 @@ mod tests {
             let handle = std::thread::spawn(move || {
                 for status in statuses {
                     let (mut stream, _) = server.accept().unwrap();
-                    stream.set_read_timeout(Some(std::time::Duration::from_secs(3))).unwrap();
+                    stream
+                        .set_read_timeout(Some(std::time::Duration::from_secs(3)))
+                        .unwrap();
                     let mut request = [0; 4096];
                     stream.read(&mut request).unwrap();
                     write!(stream, "HTTP/1.1 {status} Test\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc").unwrap();
@@ -915,7 +946,10 @@ mod tests {
             handle.join().unwrap();
             assert_eq!(attempts, expected_attempts);
             assert_eq!(result.is_ok(), success);
-            assert_eq!(fs::read(&target).unwrap(), if success { b"abc" } else { b"old" });
+            assert_eq!(
+                fs::read(&target).unwrap(),
+                if success { b"abc" } else { b"old" }
+            );
         }
     }
 

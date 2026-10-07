@@ -1366,7 +1366,8 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
             <circle cx="644" cy="461" r="81" fill="currentColor" />
           </svg>
           <span>{petName}</span>
-          <span
+          <button
+            type="button"
             className={`vc-status ${
               serverOnline === null ? "checking"
               : serverOnline && robotLoggedIn ? "online"
@@ -1381,18 +1382,8 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
               : serverOnline ? "点击登录服务器"
               : "服务器离线"
             }
-            onClick={() => {
-              if (serverOnline && !robotLoggedIn && !loggingIn) {
-                void startDeviceLogin();
-              }
-            }}
-            role={serverOnline && !robotLoggedIn && !loggingIn ? "button" : undefined}
-            tabIndex={serverOnline && !robotLoggedIn && !loggingIn ? 0 : undefined}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && serverOnline && !robotLoggedIn && !loggingIn) {
-                void startDeviceLogin();
-              }
-            }}
+            disabled={!serverOnline || robotLoggedIn || loggingIn}
+            onClick={() => void startDeviceLogin()}
           >
             {loggingIn ? (
               <Wifi size={14} className="vc-status-icon vc-spin" />
@@ -1410,7 +1401,7 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
               : serverOnline ? "点击登录"
               : "离线"}
             </span>
-          </span>
+          </button>
           {agentAvailable === true && (chatMode === "acp" || (chatMode === "auto" && serverOnline === false)) && (
             <span className="vc-acp-indicator" title="本地 ACP Agent 就绪">
               <Zap size={11} />

@@ -16,9 +16,23 @@ fn main() {
     let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("sherpa-models");
     let text = "你好，辉哥。我是你的桌宠蓝胖子，今天想听一首歌，还是一篇散文？";
 
-    render(&out_dir, &models, "matcha_baker.wav", matcha_config(&models), text, 0);
+    render(
+        &out_dir,
+        &models,
+        "matcha_baker.wav",
+        matcha_config(&models),
+        text,
+        0,
+    );
     render(&out_dir, &models, "melo.wav", melo_config(&models), text, 0);
-    render(&out_dir, &models, "piper.wav", piper_config(&models), text, 0);
+    render(
+        &out_dir,
+        &models,
+        "piper.wav",
+        piper_config(&models),
+        text,
+        0,
+    );
 
     // Pocket 为零样本克隆：用官方自带的无污染参考音频（bria）评估真实自然度。
     let bria_ref = models.join("sherpa-onnx-pocket-tts-int8-2026-01-26/test_wavs/bria.wav");
@@ -47,7 +61,12 @@ fn matcha_config(models: &Path) -> OfflineTtsConfig {
                 .to_string_lossy()
                 .into_owned(),
         ),
-        lexicon: Some(matcha_dir.join("lexicon.txt").to_string_lossy().into_owned()),
+        lexicon: Some(
+            matcha_dir
+                .join("lexicon.txt")
+                .to_string_lossy()
+                .into_owned(),
+        ),
         tokens: Some(matcha_dir.join("tokens.txt").to_string_lossy().into_owned()),
         dict_dir: Some(matcha_dir.join("dict").to_string_lossy().into_owned()),
         ..Default::default()
@@ -89,7 +108,11 @@ fn piper_config(models: &Path) -> OfflineTtsConfig {
     config.model.debug = false;
     // VITS-Piper（中文男声 huayan）用 espeak-ng 做音素化，无需 lexicon/fst。
     config.model.vits = OfflineTtsVitsModelConfig {
-        model: Some(dir.join("zh_CN-huayan-medium.onnx").to_string_lossy().into_owned()),
+        model: Some(
+            dir.join("zh_CN-huayan-medium.onnx")
+                .to_string_lossy()
+                .into_owned(),
+        ),
         tokens: Some(dir.join("tokens.txt").to_string_lossy().into_owned()),
         data_dir: Some(dir.join("espeak-ng-data").to_string_lossy().into_owned()),
         ..Default::default()
@@ -97,7 +120,14 @@ fn piper_config(models: &Path) -> OfflineTtsConfig {
     config
 }
 
-fn render(out_dir: &str, models: &Path, name: &str, config: OfflineTtsConfig, text: &str, sid: i32) {
+fn render(
+    out_dir: &str,
+    models: &Path,
+    name: &str,
+    config: OfflineTtsConfig,
+    text: &str,
+    sid: i32,
+) {
     let tts = match OfflineTts::create(&config) {
         Some(tts) => tts,
         None => {
@@ -124,7 +154,9 @@ fn render(out_dir: &str, models: &Path, name: &str, config: OfflineTtsConfig, te
         let secs = audio.samples().len() as f32 / audio.sample_rate() as f32;
         println!(
             "已生成 {}  ({:.1}s @ {}Hz)",
-            path, secs, audio.sample_rate()
+            path,
+            secs,
+            audio.sample_rate()
         );
     } else {
         eprintln!("{} 写出失败", path);
@@ -147,11 +179,7 @@ fn pocket_config(models: &Path) -> OfflineTtsConfig {
                 .into_owned(),
         ),
         vocab_json: Some(dir.join("vocab.json").to_string_lossy().into_owned()),
-        token_scores_json: Some(
-            dir.join("token_scores.json")
-                .to_string_lossy()
-                .into_owned(),
-        ),
+        token_scores_json: Some(dir.join("token_scores.json").to_string_lossy().into_owned()),
         voice_embedding_cache_capacity: 4,
     };
     config
@@ -213,12 +241,8 @@ fn read_wav(path: &str) -> Option<(Vec<f32>, i32)> {
     let mut samples: Vec<f32> = Vec::new();
     while i + 8 <= bytes.len() {
         let id = &bytes[i..i + 4];
-        let sz = u32::from_le_bytes([
-            bytes[i + 4],
-            bytes[i + 5],
-            bytes[i + 6],
-            bytes[i + 7],
-        ]) as usize;
+        let sz =
+            u32::from_le_bytes([bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]]) as usize;
         let body = i + 8;
         if id == b"fmt " {
             channels = u16::from_le_bytes([bytes[body + 2], bytes[body + 3]]) as i32;
@@ -232,8 +256,7 @@ fn read_wav(path: &str) -> Option<(Vec<f32>, i32)> {
         } else if id == b"data" {
             if bits == 32 {
                 for frame in bytes[body..body + sz].chunks(channels as usize * 4) {
-                    let v =
-                        f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
+                    let v = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
                     samples.push(v);
                 }
             } else {

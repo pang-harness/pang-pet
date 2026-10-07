@@ -392,9 +392,9 @@ impl PetMotionEngine {
         );
         #[cfg(target_os = "macos")]
         {
-            return macos_screen::visible_bounds((full.min_x, full.min_y, full.max_x, full.max_y))
+            macos_screen::visible_bounds((full.min_x, full.min_y, full.max_x, full.max_y))
                 .map(|(min_x, min_y, max_x, max_y)| ScreenBounds::new(min_x, min_y, max_x, max_y))
-                .unwrap_or(full);
+                .unwrap_or(full)
         }
         #[cfg(not(target_os = "macos"))]
         full

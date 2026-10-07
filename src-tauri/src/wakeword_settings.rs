@@ -196,10 +196,7 @@ pub struct SaveResult {
 /// 「本地设置」与「云端同步」两个入口共用；任何一步失败都保留旧文件与旧识别器。
 /// `config.updated_at` 由调用方决定：本地修改打「当前毫秒时间戳」，
 /// 云端同步则沿用合并结果里的时间戳（保证双方收敛到同一份配置）。
-pub fn commit_wakeword_config(
-    app: &AppHandle,
-    config: &WakewordConfig,
-) -> Result<SaveResult> {
+pub fn commit_wakeword_config(app: &AppHandle, config: &WakewordConfig) -> Result<SaveResult> {
     let settings = app.state::<WakewordSettings>();
     let _guard = settings
         .lock

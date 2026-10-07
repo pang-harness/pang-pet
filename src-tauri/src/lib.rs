@@ -14,14 +14,12 @@ mod tts;
 mod wakeword;
 mod wakeword_settings;
 
-use acp_client::{
-    AcpAgentConfig, AcpCancelHandle, AcpEvent, AcpSession, PermissionDecision,
-};
-use tokio::sync::mpsc;
+use acp_client::{AcpAgentConfig, AcpCancelHandle, AcpEvent, AcpSession, PermissionDecision};
 use audio_service::{AudioInputService, AudioState};
 use pet_motion_engine::PetMotionEngine;
 use skin_manager::{PetSkinJson, SkinInfo, SkinManager};
 use stt::OnlineSttService;
+use tokio::sync::mpsc;
 use tts::TtsService;
 use wakeword::WakewordService;
 
@@ -265,10 +263,7 @@ fn get_platform_info() -> PlatformInfo {
 // ============================================================================
 
 /// TTS 播放是否被阻断：功能未启用 或 喇叭静音。
-fn tts_blocked(
-    home: &pang_pet_home::PangPetHome,
-    audio_service: &AudioInputService,
-) -> bool {
+fn tts_blocked(home: &pang_pet_home::PangPetHome, audio_service: &AudioInputService) -> bool {
     !home.tts_enabled() || audio_service.is_speaker_muted()
 }
 
@@ -358,9 +353,7 @@ fn get_tts_engine(tts_service: tauri::State<'_, TtsService>) -> String {
 /// 查询最近一次 TTS 合成/播放的结构化结果（引擎/采样率/时长/状态/错误码）。
 /// 尚未播放过时返回 `Idle` 状态的占位结果。
 #[tauri::command]
-fn get_tts_last_result(
-    tts_service: tauri::State<'_, TtsService>,
-) -> tts::TtsPlayResult {
+fn get_tts_last_result(tts_service: tauri::State<'_, TtsService>) -> tts::TtsPlayResult {
     tts_service.last_result()
 }
 
@@ -410,9 +403,8 @@ fn set_tts_engine(
     engine: String,
     tts_service: tauri::State<'_, TtsService>,
 ) -> Result<String, String> {
-    let engine = tts::TtsEngine::from_str(&engine).ok_or_else(|| {
-        format!("不支持的 TTS 引擎: {engine}（可选 matcha / melo / piper）")
-    })?;
+    let engine = tts::TtsEngine::from_str(&engine)
+        .ok_or_else(|| format!("不支持的 TTS 引擎: {engine}（可选 matcha / melo / piper）"))?;
     tts_service.cancel();
     let model_root = model_manager::models_dir();
     tts_service
@@ -496,10 +488,7 @@ async fn list_models() -> Vec<model_manager::ModelStatus> {
 /// 时只下载对应分组。首次引导只下 `startup`，其余分组由后台自愈补齐。
 /// 通过 `model-download-progress` 事件汇报进度。
 #[tauri::command]
-async fn download_models(
-    app: tauri::AppHandle,
-    group: Option<String>,
-) -> Result<(), String> {
+async fn download_models(app: tauri::AppHandle, group: Option<String>) -> Result<(), String> {
     let target = match group.as_deref() {
         None => None,
         Some("startup") => Some(model_manager::ModelGroup::Startup),
@@ -524,8 +513,8 @@ async fn download_models(
 /// 按用户选择下载 TTS 模型；不加载引擎，失败时仍可重试同一选择。
 #[tauri::command]
 async fn download_tts_models(app: tauri::AppHandle, engine: String) -> Result<(), String> {
-    let engine = tts::TtsEngine::from_str(&engine)
-        .ok_or_else(|| format!("不支持的 TTS 引擎: {engine}"))?;
+    let engine =
+        tts::TtsEngine::from_str(&engine).ok_or_else(|| format!("不支持的 TTS 引擎: {engine}"))?;
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
         let _lock = model_manager::wait_download_lock()?;
         model_manager::ensure_tts_models(&app, engine)
@@ -538,19 +527,27 @@ async fn download_tts_models(app: tauri::AppHandle, engine: String) -> Result<()
 /// 首次下载 KWS 后直接启用唤醒服务，避免下载完成重启打断安装引导。
 fn activate_wakeword_service(app: &tauri::AppHandle) -> anyhow::Result<()> {
     let settings = app.state::<wakeword_settings::WakewordSettings>();
-    let _guard = settings.lock.lock().map_err(|_| anyhow!("唤醒词设置锁异常"))?;
+    let _guard = settings
+        .lock
+        .lock()
+        .map_err(|_| anyhow!("唤醒词设置锁异常"))?;
     if app.try_state::<WakewordService>().is_none() {
         let config = settings.load()?;
-        let keywords = wakeword_settings::keyword_line(&config.phrase, config.score, config.threshold)?;
-        let dir = model_manager::models_dir()
-            .join("sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20");
+        let keywords =
+            wakeword_settings::keyword_line(&config.phrase, config.score, config.threshold)?;
+        let dir = model_manager::models_dir().join("sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20");
         wakeword_settings::validate_tokens(&keywords, &dir.join("tokens.txt"))?;
         let service = WakewordService::new(
-            app.clone(), &dir.to_string_lossy(), &keywords, config.score, config.threshold,
+            app.clone(),
+            &dir.to_string_lossy(),
+            &keywords,
+            config.score,
+            config.threshold,
         )?;
         app.manage(service);
     }
-    app.state::<Arc<AtomicBool>>().store(true, std::sync::atomic::Ordering::Release);
+    app.state::<Arc<AtomicBool>>()
+        .store(true, std::sync::atomic::Ordering::Release);
     Ok(())
 }
 
@@ -767,7 +764,13 @@ async fn acp_run(
     // 保证话术永远发得出去。
     let (pet_name, personalization, template) = app
         .try_state::<pang_pet_home::PangPetHome>()
-        .map(|home| (home.pet_name(), home.personalization(), home.acp_task_prompt()))
+        .map(|home| {
+            (
+                home.pet_name(),
+                home.personalization(),
+                home.acp_task_prompt(),
+            )
+        })
         .unwrap_or_else(|| {
             (
                 pang_pet_home::DEFAULT_PET_NAME.to_string(),
@@ -1100,11 +1103,7 @@ mod acp_state_tests {
 
         state.finish_run(new_run);
         assert!(
-            state
-                .permission_tx
-                .lock()
-                .expect("读取权限通道")
-                .is_none(),
+            state.permission_tx.lock().expect("读取权限通道").is_none(),
             "当前任务结束后应清空权限通道"
         );
     }
@@ -1188,7 +1187,7 @@ pub fn run() {
             crate::plog!("[Pang] 桌宠本地目录: {}", pang_pet_home.root().display());
 
             // ------ 模型目录解析（先做旧版 app_data_dir 一次性迁移） ------
-            model_manager::migrate_legacy_models_dir(&app.handle());
+            model_manager::migrate_legacy_models_dir(app.handle());
             let model_root = model_manager::models_dir();
 
             // 首次安装：桌宠先隐藏，避免在引导完成前抢占屏幕焦点
@@ -1307,7 +1306,7 @@ pub fn run() {
             app.manage(motion_engine);
 
             // ------ 传送门状态 ------
-            let lan_state = lan_transfer::LanTransferState::new(&app.handle(), lan_alias);
+            let lan_state = lan_transfer::LanTransferState::new(app.handle(), lan_alias);
             app.manage(lan_state);
 
             // ------ ACP 桌宠直连状态 ------
@@ -1506,9 +1505,7 @@ impl MuteCtl {
 /// 改用 pipewire 原生 pw-record 子进程采集（s16le 单声道 48k），
 /// sherpa 的 accept_waveform 自带重采样，不依赖采集速率。
 #[cfg(target_os = "linux")]
-fn spawn_pw_record(
-    audio_tx: std::sync::mpsc::Sender<Vec<f32>>,
-) -> Result<std::process::Child> {
+fn spawn_pw_record(audio_tx: std::sync::mpsc::Sender<Vec<f32>>) -> Result<std::process::Child> {
     use std::io::Read;
     let mut child = std::process::Command::new("pw-record")
         .args(["--raw", "--format=s16", "--rate=48000", "--channels=1", "-"])
@@ -1544,12 +1541,7 @@ fn spawn_pw_record(
 }
 
 /// 打开采集源，返回 (样本接收端, 静音控制器, 采样率, 描述日志)。
-fn open_capture_source() -> Result<(
-    std::sync::mpsc::Receiver<Vec<f32>>,
-    MuteCtl,
-    u32,
-    String,
-)> {
+fn open_capture_source() -> Result<(std::sync::mpsc::Receiver<Vec<f32>>, MuteCtl, u32, String)> {
     let (audio_tx, audio_rx) = std::sync::mpsc::channel::<Vec<f32>>();
 
     #[cfg(target_os = "linux")]
@@ -1583,14 +1575,15 @@ fn open_capture_source() -> Result<(
             .supported_input_configs()
             .ok()
             .and_then(|mut cfgs| {
-                cfgs.find(|c| c.sample_format() == SampleFormat::I16).map(|range| {
-                    let default_rate = supported_config.sample_rate();
-                    let rate = range
-                        .min_sample_rate()
-                        .max(default_rate)
-                        .min(range.max_sample_rate());
-                    range.with_sample_rate(rate)
-                })
+                cfgs.find(|c| c.sample_format() == SampleFormat::I16)
+                    .map(|range| {
+                        let default_rate = supported_config.sample_rate();
+                        let rate = range
+                            .min_sample_rate()
+                            .max(default_rate)
+                            .min(range.max_sample_rate());
+                        range.with_sample_rate(rate)
+                    })
             })
             .unwrap_or(supported_config);
 
@@ -1779,7 +1772,9 @@ where
 /// 实验功能窗口的 state.json 开关键：注册表中 `beta: true` 的窗口
 /// 在打开前校验对应开关，未开启时拒绝并通知主窗口提示用户。
 fn beta_state_key(entry: &function_window::FunctionWindow) -> Option<String> {
-    entry.beta.then(|| format!("beta_{}", entry.label.replace('-', "_")))
+    entry
+        .beta
+        .then(|| format!("beta_{}", entry.label.replace('-', "_")))
 }
 
 /// 所有功能窗口的创建入口；逻辑尺寸由 Tauri 按显示器 DPI 换算。
@@ -1869,11 +1864,7 @@ async fn open_function_window(app: tauri::AppHandle, label: String) -> Result<()
 /// 返回菜单本体与「点击穿透」「显示/隐藏宠物」菜单项实例（事件回调用于更新文本）。
 fn build_tray_menu(
     app: &tauri::AppHandle,
-) -> tauri::Result<(
-    Menu<tauri::Wry>,
-    MenuItem<tauri::Wry>,
-    MenuItem<tauri::Wry>,
-)> {
+) -> tauri::Result<(Menu<tauri::Wry>, MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)> {
     let home = app.state::<pang_pet_home::PangPetHome>();
     // 功能窗口入口全部由注册表生成：新增页面只改 function-windows.json
     // tray 为 null 的窗口（如二维码）只允许程序打开，不进菜单。
@@ -1893,10 +1884,7 @@ fn build_tray_menu(
     let more_items: Vec<MenuItem<tauri::Wry>> = function_window::tray_more()
         .filter_map(|entry| entry.tray.as_ref().map(|tray| (entry, tray)))
         .filter(|(entry, _)| {
-            !entry.beta
-                || home.beta_feature(
-                    &beta_state_key(entry).unwrap_or_default(),
-                )
+            !entry.beta || home.beta_feature(&beta_state_key(entry).unwrap_or_default())
         })
         .map(|(entry, tray)| {
             MenuItem::with_id(
@@ -2048,7 +2036,9 @@ fn setup_tray(app: &mut tauri::App) -> Result<()> {
                                 if let Ok(visible) = win.is_visible() {
                                     if visible {
                                         let _ = win.hide();
-                                        if let Ok(slot) = app.state::<TrayMenuItems>().toggle_visible.lock() {
+                                        if let Ok(slot) =
+                                            app.state::<TrayMenuItems>().toggle_visible.lock()
+                                        {
                                             if let Some(item) = slot.as_ref() {
                                                 let _ = item.set_text("显示宠物");
                                             }
@@ -2056,7 +2046,9 @@ fn setup_tray(app: &mut tauri::App) -> Result<()> {
                                     } else {
                                         let _ = win.show();
                                         let _ = win.set_always_on_top(true);
-                                        if let Ok(slot) = app.state::<TrayMenuItems>().toggle_visible.lock() {
+                                        if let Ok(slot) =
+                                            app.state::<TrayMenuItems>().toggle_visible.lock()
+                                        {
                                             if let Some(item) = slot.as_ref() {
                                                 let _ = item.set_text("隐藏宠物");
                                             }
@@ -2143,11 +2135,8 @@ mod acp_prompt_tests {
                 personalization,
                 "帮我看看今天的日程",
             );
-            let expected = fallback_acp_task_prompt(
-                "蓝胖子",
-                personalization,
-                "帮我看看今天的日程",
-            );
+            let expected =
+                fallback_acp_task_prompt("蓝胖子", personalization, "帮我看看今天的日程");
             assert_eq!(
                 rendered, expected,
                 "母本模板渲染结果应与内置拼接一致（personalization={personalization:?}）"

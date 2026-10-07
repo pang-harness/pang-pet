@@ -751,6 +751,10 @@ pub struct PetApplyResult {
 /// 各字段的时间戳一律取合并结果里的值，不能被打成「现在」——
 /// 否则会把 Server 端更新的时间戳冲掉，破坏谁新谁赢的收敛性。
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tauri command parameters are the stable frontend IPC contract"
+)]
 pub fn apply_pet_config(
     app: tauri::AppHandle,
     home: tauri::State<PangPetHome>,
@@ -771,14 +775,20 @@ pub fn apply_pet_config(
                 applied.push("pet_name".to_string());
                 let _ = app.emit("pet-name-changed", trimmed);
             }
-            Err(reason) => skipped.push(PetApplySkipped { field: "pet_name".into(), reason }),
+            Err(reason) => skipped.push(PetApplySkipped {
+                field: "pet_name".into(),
+                reason,
+            }),
         }
     }
 
     if let Some(field) = personalization {
         match home.apply_personalization(&field.value, field.updated_at) {
             Ok(()) => applied.push("personalization".to_string()),
-            Err(reason) => skipped.push(PetApplySkipped { field: "personalization".into(), reason }),
+            Err(reason) => skipped.push(PetApplySkipped {
+                field: "personalization".into(),
+                reason,
+            }),
         }
     }
 
@@ -790,7 +800,10 @@ pub fn apply_pet_config(
                     applied.push("active_skin".to_string());
                     let _ = app.emit("pet-skin-changed", skin_id);
                 }
-                Err(reason) => skipped.push(PetApplySkipped { field: "active_skin".into(), reason }),
+                Err(reason) => skipped.push(PetApplySkipped {
+                    field: "active_skin".into(),
+                    reason,
+                }),
             }
         } else {
             skipped.push(PetApplySkipped {

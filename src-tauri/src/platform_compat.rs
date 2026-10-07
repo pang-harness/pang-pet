@@ -284,12 +284,12 @@ mod tests {
             ("GNOME", false),
             ("gnome", false),
             ("GNOME-Flashback:GNOME", false),
-            ("ubuntu:GNOME", true),  // Ubuntu 预装并启用 AppIndicator 扩展
-            ("pop:GNOME", true),     // Pop!_OS 同上
+            ("ubuntu:GNOME", true), // Ubuntu 预装并启用 AppIndicator 扩展
+            ("pop:GNOME", true),    // Pop!_OS 同上
             ("KDE", true),
             ("XFCE", true),
             ("LXQt", true),
-            ("GNOME:KDE", false),    // GNOME 分量在列且无 Ubuntu/Pop 例外
+            ("GNOME:KDE", false), // GNOME 分量在列且无 Ubuntu/Pop 例外
         ];
         for (desktop, expected) in cases {
             assert_eq!(

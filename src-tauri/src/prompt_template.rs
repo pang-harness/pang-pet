@@ -249,7 +249,11 @@ mod tests {
     fn if_block_dropped_when_var_empty_or_blank() {
         let vars = vars_from(&[("prefs", ""), ("blank", "   \n ")]);
         assert_eq!(render("A{{#if prefs}}X{{/if}}B", &vars), "AB");
-        assert_eq!(render("A{{#if blank}}X{{/if}}B", &vars), "AB", "纯空白视为空");
+        assert_eq!(
+            render("A{{#if blank}}X{{/if}}B", &vars),
+            "AB",
+            "纯空白视为空"
+        );
         assert_eq!(render("A{{#if none}}X{{/if}}B", &vars_from(&[])), "AB");
     }
 
@@ -263,7 +267,10 @@ mod tests {
     #[test]
     fn body_is_skipped_entirely_when_condition_false() {
         // 假分支里的未知变量不能引发错误，也不能泄漏占位符
-        let out = render("{{#if off}}{{ unknown_var }}{{/if}}ok", &vars_from(&[("off", "")]));
+        let out = render(
+            "{{#if off}}{{ unknown_var }}{{/if}}ok",
+            &vars_from(&[("off", "")]),
+        );
         assert_eq!(out, "ok");
     }
 
@@ -323,7 +330,10 @@ mod tests {
         // 变量名不是合法标识符（正文里的 JSON 误入）
         assert_eq!(try_render("{{ {\"a\":1} }}", &vars_from(&[])), None);
         // if 块没有闭合
-        assert_eq!(try_render("{{#if a}}未闭合", &vars_from(&[("a", "1")])), None);
+        assert_eq!(
+            try_render("{{#if a}}未闭合", &vars_from(&[("a", "1")])),
+            None
+        );
         // 孤立的关闭标记
         assert_eq!(try_render("正文 {{/if}}", &vars_from(&[])), None);
         // 占位符没有闭合的 }}

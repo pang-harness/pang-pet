@@ -16,8 +16,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::io::AsyncReadExt;
 use tokio::sync::oneshot;
+use tokio::sync::Mutex as AsyncMutex;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use uuid::Uuid;
@@ -314,12 +315,12 @@ struct PeerSession {
     text_done_tx: AsyncMutex<Option<oneshot::Sender<()>>>,
 }
 
-/// 待发送文件（已读入内存）
+/// 待发送文件（发送时分块读取，避免把大文件整体载入内存）
 struct SendFile {
+    path: PathBuf,
     name: String,
     size: u64,
     mime: String,
-    data: Vec<u8>,
 }
 
 // ---------------------------------------------------------------------------
@@ -351,11 +352,7 @@ struct LanTransferShared {
 
 impl LanTransferShared {
     fn save_dir_str(&self) -> String {
-        self.save_dir
-            .lock()
-            .unwrap()
-            .to_string_lossy()
-            .to_string()
+        self.save_dir.lock().unwrap().to_string_lossy().to_string()
     }
 
     /// 通过 WS 信令发送 JSON
@@ -366,7 +363,7 @@ impl LanTransferShared {
         };
         let mut w = writer.lock().await;
         let s = serde_json::to_string(value).map_err(|e| format!("序列化信令失败: {e}"))?;
-        w.send(WsMessage::Text(s.into()))
+        w.send(WsMessage::Text(s))
             .await
             .map_err(|e| format!("发送信令失败: {e}"))
     }
@@ -405,9 +402,7 @@ impl LanTransferState {
             .and_then(|v| v.as_str().map(String::from))
             .filter(|s| s.starts_with("ws://") || s.starts_with("wss://"))
             .unwrap_or_else(|| DEFAULT_SIGNALING_ADDR.to_string());
-        let auto_accept = persisted_auto
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+        let auto_accept = persisted_auto.and_then(|v| v.as_bool()).unwrap_or(false);
 
         // alias 在 PairDrop 协议下不再使用（设备名由服务端 display-name 下发），保留参数兼容调用方
         let _ = alias;
@@ -475,7 +470,7 @@ fn sanitize_filename(raw: &str) -> Option<String> {
     }
     // 纯文件名路径下 `file_name()` 不应改变内容；变了说明有意外形态
     let name = Path::new(raw).file_name()?.to_str()?.to_string();
-    if &name != raw {
+    if name != raw {
         return None;
     }
     // 控制字符 / 格式字符一律拒绝（0x00-0x1F、0x7F，以及零宽与方向控制）
@@ -573,8 +568,7 @@ fn finish_file_receive(state: &mut FileReceiveState) -> Result<PathBuf, String> 
         .flush()
         .map_err(|e| format!("flush 失败: {e}"))?;
     let target = state.resolve_target()?;
-    std::fs::rename(&state.tmp_path, &target)
-        .map_err(|e| format!("文件完成 rename 失败: {e}"))?;
+    std::fs::rename(&state.tmp_path, &target).map_err(|e| format!("文件完成 rename 失败: {e}"))?;
     Ok(target)
 }
 
@@ -796,11 +790,7 @@ async fn install_dc_handlers(
 }
 
 /// 处理 DataChannel JSON 消息（接收侧 + 唤醒发送侧等待者）
-async fn handle_dc_json(
-    session: Arc<PeerSession>,
-    shared: Arc<LanTransferShared>,
-    dm: DcMessage,
-) {
+async fn handle_dc_json(session: Arc<PeerSession>, shared: Arc<LanTransferShared>, dm: DcMessage) {
     let dc = session.dc.lock().await.clone();
     let Some(dc) = dc else { return };
 
@@ -860,7 +850,9 @@ async fn handle_dc_json(
                     return; // 已被用户处理或被更新的请求顶掉
                 }
                 crate::plog!("[LAN] 接收确认请求 #{} 超时未响应，已自动拒绝", request_id);
-                let _ = s.app.emit("lan-transfer-request", Option::<LanIncomingRequest>::None);
+                let _ = s
+                    .app
+                    .emit("lan-transfer-request", Option::<LanIncomingRequest>::None);
                 if let Some(dc) = sess.dc.lock().await.clone() {
                     let _ = send_json(
                         &dc,
@@ -879,13 +871,21 @@ async fn handle_dc_json(
                 }
                 Err(e) => {
                     crate::plog!("[LAN] 创建接收文件失败: {}", e);
-                    emit_lan_transfer_error(&shared.app, name.clone(), format!("接收文件失败：{e}"));
+                    emit_lan_transfer_error(
+                        &shared.app,
+                        name.clone(),
+                        format!("接收文件失败：{e}"),
+                    );
                 }
             }
         }
         DcMessage::Partition { offset } => {
             // 立即回确认，不等待落盘
-            let _ = send_json(&dc, &json!({"type": "partition-received", "offset": offset})).await;
+            let _ = send_json(
+                &dc,
+                &json!({"type": "partition-received", "offset": offset}),
+            )
+            .await;
         }
         DcMessage::FilesTransferResponse { accepted } => {
             if let Some(tx) = session.accept_tx.lock().await.take() {
@@ -984,11 +984,7 @@ async fn handle_dc_chunk(session: Arc<PeerSession>, shared: Arc<LanTransferShare
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| state.name.clone());
                 let renamed = saved_name != state.name;
-                crate::plog!(
-                    "[LAN] 文件接收完成: {} -> {}",
-                    state.name,
-                    saved_name
-                );
+                crate::plog!("[LAN] 文件接收完成: {} -> {}", state.name, saved_name);
                 let _ = shared.app.emit(
                     "lan-transfer-event",
                     LanTransferEvent {
@@ -997,7 +993,11 @@ async fn handle_dc_chunk(session: Arc<PeerSession>, shared: Arc<LanTransferShare
                         message: Some(format!(
                             "已接收: {}{} ({:.1} KB)",
                             saved_name,
-                            if renamed { "（重名，已自动改名）" } else { "" },
+                            if renamed {
+                                "（重名，已自动改名）"
+                            } else {
+                                ""
+                            },
                             state.size as f64 / 1024.0
                         )),
                     },
@@ -1377,22 +1377,37 @@ async fn send_files(session: Arc<PeerSession>, files: Vec<SendFile>) -> Result<(
         )
         .await?;
 
-        let mut offset: usize = 0;
+        let mut file = tokio::fs::File::open(&f.path)
+            .await
+            .map_err(|e| format!("打开文件失败 {}: {e}", f.path.display()))?;
+        let mut buffer = vec![0_u8; CHUNK_SIZE];
+        let mut offset: u64 = 0;
         let mut part_bytes: u64 = 0;
-        while offset < f.data.len() {
-            let start = offset;
-            let end = std::cmp::min(start + CHUNK_SIZE, f.data.len());
-            dc.send(&bytes::Bytes::from(f.data[start..end].to_vec()))
+        while offset < f.size {
+            let remaining = (f.size - offset).min(CHUNK_SIZE as u64) as usize;
+            let read = file
+                .read(&mut buffer[..remaining])
+                .await
+                .map_err(|e| format!("读取文件失败 {}: {e}", f.path.display()))?;
+            if read == 0 {
+                return Err(format!(
+                    "发送期间文件变短: {}（预期 {} 字节，实际读取 {} 字节）",
+                    f.path.display(),
+                    f.size,
+                    offset
+                ));
+            }
+            dc.send(&bytes::Bytes::copy_from_slice(&buffer[..read]))
                 .await
                 .map_err(|e| format!("发送数据块失败: {e}"))?;
-            offset = end;
-            part_bytes += (end - start) as u64;
+            offset += read as u64;
+            part_bytes += read as u64;
 
             // 每满 1MB 等待对端确认（PairDrop partition 流控）
-            if part_bytes >= MAX_PARTITION_SIZE && offset < f.data.len() {
+            if part_bytes >= MAX_PARTITION_SIZE && offset < f.size {
                 let part_rx = arm_and_send(
                     &session.partition_tx,
-                    send_json(&dc, &json!({"type": "partition", "offset": offset as u64})),
+                    send_json(&dc, &json!({"type": "partition", "offset": offset})),
                 )
                 .await?;
                 tokio::time::timeout(Duration::from_secs(30), part_rx)
@@ -1552,14 +1567,19 @@ pub async fn lan_send_file(
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| path_str.clone());
-        let data = std::fs::read(&path).map_err(|e| format!("读取文件失败 {path_str}: {e}"))?;
-        let size = data.len() as u64;
+        let metadata = tokio::fs::metadata(&path)
+            .await
+            .map_err(|e| format!("读取文件信息失败 {path_str}: {e}"))?;
+        if !metadata.is_file() {
+            return Err(format!("发送路径不是普通文件: {path_str}"));
+        }
+        let size = metadata.len();
         let mime = mime_guess::from_path(&path).first_or_octet_stream();
         files.push(SendFile {
-            name: file_name.clone(),
+            path,
+            name: file_name,
             size,
             mime: mime.to_string(),
-            data,
         });
     }
 
@@ -1704,10 +1724,10 @@ mod tests {
         arm_and_send, finish_file_receive, sanitize_filename, signaling_ws_url, unique_path,
         FileMeta, FileReceiveState, LanIncomingRequest,
     };
-    use tokio::sync::oneshot;
-    use tokio::sync::Mutex as AsyncMutex;
     use std::fs;
     use std::io::Write;
+    use tokio::sync::oneshot;
+    use tokio::sync::Mutex as AsyncMutex;
 
     #[test]
     fn incoming_request_serializes_to_camel_case() {
@@ -1831,7 +1851,7 @@ mod tests {
             "a.tar.gz",
             "my-file_2026.png",
             "CONtroller.txt", // 只是以 CON 开头，不是保留名
-            "LPT.txt",       // 保留名比对只取第一段，LPT 不是设备名
+            "LPT.txt",        // 保留名比对只取第一段，LPT 不是设备名
         ] {
             assert_eq!(
                 sanitize_filename(name).as_deref(),
@@ -1873,10 +1893,10 @@ mod tests {
     #[test]
     fn rejects_control_and_invisible_chars() {
         for name in [
-            "a\u{0}b.txt",   // NUL
-            "a\nb.txt",      // 换行
-            "a\tb.txt",      // 制表
-            "a\u{7F}b.txt",  // DEL
+            "a\u{0}b.txt",    // NUL
+            "a\nb.txt",       // 换行
+            "a\tb.txt",       // 制表
+            "a\u{7F}b.txt",   // DEL
             "a\u{200B}b.txt", // 零宽空格
             "a\u{202E}b.txt", // RTL override
             "a\u{FEFF}b.txt", // BOM
@@ -1943,7 +1963,11 @@ mod tests {
         let saved = finish_file_receive(&mut state).expect("落盘应成功");
 
         assert_eq!(saved, base.join("photo-1.png"));
-        assert_eq!(fs::read(base.join("photo.png")).unwrap(), b"old", "原文件不能被覆盖");
+        assert_eq!(
+            fs::read(base.join("photo.png")).unwrap(),
+            b"old",
+            "原文件不能被覆盖"
+        );
         assert_eq!(fs::read(base.join("photo-1.png")).unwrap(), b"new");
         assert!(
             !fs::read_dir(base)

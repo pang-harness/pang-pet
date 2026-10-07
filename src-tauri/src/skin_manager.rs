@@ -328,9 +328,9 @@ fn detect_openpets_version(
 /// 保留原有的方阵回退策略。
 fn infer_frame_height(img_h: u32, frame_w: u32, frames_per_row: u32) -> u32 {
     let codex_numerator = frame_w.saturating_mul(13);
-    if codex_numerator % 12 == 0 {
+    if codex_numerator.is_multiple_of(12) {
         let codex_frame_h = codex_numerator / 12;
-        if codex_frame_h > 0 && img_h % codex_frame_h == 0 {
+        if codex_frame_h > 0 && img_h.is_multiple_of(codex_frame_h) {
             return codex_frame_h;
         }
     }
@@ -418,15 +418,12 @@ fn map_openpets_source_animations(
     mapped
 }
 
-fn prepare_manifest_for_pang(
-    value: &mut serde_json::Value,
-) -> Result<
-    (
-        Option<OpenPetsSpriteVersion>,
-        Option<BTreeMap<String, AnimationConfig>>,
-    ),
-    String,
-> {
+type PreparedManifest = (
+    Option<OpenPetsSpriteVersion>,
+    Option<BTreeMap<String, AnimationConfig>>,
+);
+
+fn prepare_manifest_for_pang(value: &mut serde_json::Value) -> Result<PreparedManifest, String> {
     let openpets_version = detect_openpets_version(value)?;
     let openpets_animations =
         openpets_version.and_then(|version| parse_openpets_source_animations(value, version));

@@ -210,7 +210,8 @@ mod tests {
             assert!(entry.tray.is_some(), "托盘项 {label} 缺少 tray 定义");
         }
         for entry in all() {
-            let in_tray = root.contains(&entry.label.as_str()) || more.contains(&entry.label.as_str());
+            let in_tray =
+                root.contains(&entry.label.as_str()) || more.contains(&entry.label.as_str());
             assert_eq!(
                 in_tray,
                 entry.tray.is_some(),

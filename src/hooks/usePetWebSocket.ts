@@ -144,8 +144,5 @@ export function usePetWebSocket(options: PetWebSocketOptions): PetWebSocketResul
     }
   }
 
-  // 组件卸载时清理
-  useEffect(() => cleanup, []);
-
   return { connected, username };
 }

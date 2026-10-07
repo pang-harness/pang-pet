@@ -49,6 +49,9 @@
 }
 
 .vc-status {
+  appearance: none;
+  border: 0;
+  font-family: inherit;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -82,6 +85,11 @@
 .vc-status.offline {
   background: var(--p-danger-soft);
   color: var(--p-danger);
+}
+
+.vc-window button.vc-status:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .vc-status.clickable {
