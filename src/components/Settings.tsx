@@ -257,6 +257,8 @@ function BaseSection() {
   const [name, setName] = useState("");
   const [phrase, setPhrase] = useState("");
   const [personalization, setPersonalization] = useState("");
+  const [autostart, setAutostart] = useState(false);
+  const [autostartSaving, setAutostartSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -272,12 +274,14 @@ function BaseSection() {
       call("get_wakeword_config"),
       call("get_pet_name"),
       call("get_personalization"),
+      call("get_autostart").catch(() => false),
     ])
-      .then(([config, petName, personalText]) => {
+      .then(([config, petName, personalText, autostartEnabled]) => {
         if (active) {
           setName(petName);
           setPhrase(config.phrase);
           setPersonalization(personalText);
+          setAutostart(autostartEnabled);
           setLoaded(true);
         }
       })
@@ -312,9 +316,45 @@ function BaseSection() {
     }
   };
 
+  const toggleAutostart = async () => {
+    const next = !autostart;
+    setAutostart(next);
+    setAutostartSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await call("set_autostart", { enabled: next });
+      setMessage(next ? "已开启开机自启动" : "已关闭开机自启动");
+    } catch (error) {
+      setAutostart(!next);
+      setError(`切换开机自启动失败：${String(error)}`);
+    } finally {
+      setAutostartSaving(false);
+    }
+  };
+
   return (
     <section className="settings-section">
       <h2 className="pang-title">基础</h2>
+      <div className="pang-field settings-switch-row">
+        <div className="settings-switch-text">
+          <span className="pang-label">
+            开机自启动
+            <HelpTip text="登录 Windows、macOS 或 Linux 桌面后自动启动蓝胖子。" />
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-label="开机自启动"
+          aria-checked={autostart}
+          className={`settings-switch ${autostart ? "on" : ""}`}
+          disabled={!loaded || autostartSaving}
+          onClick={() => void toggleAutostart()}
+        >
+          <span className="settings-switch-knob" />
+        </button>
+      </div>
       <form onSubmit={save}>
         <div className="pang-field">
           <label className="pang-label" htmlFor="pet-name">宠物名称<HelpTip text="1～12 个字，对话与身份设定都会用到。" /></label>

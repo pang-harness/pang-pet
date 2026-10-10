@@ -337,6 +337,10 @@ export interface RpcRequests {
   get_tts_enabled: { params: NoParams; result: boolean };
   set_tts_enabled: { params: { enabled: boolean }; result: void };
 
+  // ── 开机自启动 ───────────────────────────────────────────
+  get_autostart: { params: NoParams; result: boolean };
+  set_autostart: { params: { enabled: boolean }; result: void };
+
   // ── 桌宠窗口与漫游 ───────────────────────────────────────────
   set_ignore_cursor_events: { params: { ignore: boolean }; result: void };
   toggle_pet_motion: { params: NoParams; result: boolean };

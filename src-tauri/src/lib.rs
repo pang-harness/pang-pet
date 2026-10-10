@@ -126,6 +126,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewWindow,
 };
+use tauri_plugin_autostart::ManagerExt;
 
 #[tauri::command]
 fn start_stt(
@@ -192,6 +193,23 @@ fn set_muted(
         audio_service.set_mic_active(true);
     }
     Ok(())
+}
+
+/// 查询当前是否开启了开机自启动。
+#[tauri::command]
+fn get_autostart(app: tauri::AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// 开启 / 关闭开机自启动。
+#[tauri::command]
+fn set_autostart(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let autolaunch = app.autolaunch();
+    if enabled {
+        autolaunch.enable().map_err(|e| e.to_string())
+    } else {
+        autolaunch.disable().map_err(|e| e.to_string())
+    }
 }
 
 /// 切换主窗口的 OS 级点击穿透（借鉴 OpenPets 的 setIgnoreMouseEvents）
@@ -1133,7 +1151,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            get_autostart,
+            set_autostart,
             play_tts,
             cancel_tts,
             get_tts_engine,

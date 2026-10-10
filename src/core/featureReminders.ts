@@ -90,6 +90,42 @@ export const FEATURE_REMINDERS: FeatureReminder[] = [
     ],
     version: "0.1.4",
   },
+  {
+    id: "2026-10-10-tts-persistent",
+    title: "说话更连贯",
+    bullets: [
+      "TTS 改用持久输出流，句间不再音量忽高忽低",
+      "播放更平滑，也更省系统资源",
+    ],
+    version: "0.1.5",
+  },
+  {
+    id: "2026-10-10-voice-polish",
+    title: "语音更懂你",
+    bullets: [
+      "录音按钮秒反应，不再感觉卡顿失灵",
+      "识别到「嗯/啊/哦」等语气词不再误触发回复",
+    ],
+    version: "0.1.5",
+  },
+  {
+    id: "2026-10-10-permission-fix",
+    title: "授权更稳定",
+    bullets: [
+      "修复 Agent 授权卡片无法弹出的问题",
+      "授权确认现在能正确回传并完成任务",
+    ],
+    version: "0.1.5",
+  },
+  {
+    id: "2026-10-10-autostart",
+    title: "登录自动启动",
+    bullets: [
+      "在「设置 → 基础」中一键开启开机自启动",
+      "支持 Windows、macOS 和 Linux",
+    ],
+    version: "0.1.5",
+  },
 ];
 
 export const SEEN_REMINDERS_KEY = "pang.seen-feature-reminders";
