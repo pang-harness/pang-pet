@@ -83,7 +83,7 @@ export interface UseAcpAgentReturn {
   cancel: (runId: number) => Promise<void>;
   /** 回传用户对某个权限请求的决策；optionId 为空表示拒绝/取消。 */
   respondPermission: (
-    requestId: number,
+    requestId: string | number,
     optionId?: string | null,
   ) => Promise<void>;
   /** 重置 run 状态回 idle */
@@ -346,7 +346,7 @@ export function useAcpAgent(): UseAcpAgentReturn {
   }, []);
 
   const respondPermission = useCallback(
-    async (requestId: number, optionId?: string | null) => {
+    async (requestId: string | number, optionId?: string | null) => {
       let dismissedRequest: AcpPermissionRequestEvent | null = null;
       let dismissedRunId: number | null = null;
       // 回传决策后本地立即收起确认弹窗；若 Agent 再发新请求会重新弹出。

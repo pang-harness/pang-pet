@@ -149,6 +149,7 @@ impl PangPetHome {
             &self.sherpa_models_dir(),
             &self.logs_dir(),
             &self.prompts_dir(),
+            &self.work_dir(),
             &self.pets_dir(),
             &self.pets_dir().join("builtin"),
             &self.pets_dir().join("builtin").join("default"),
@@ -211,6 +212,13 @@ impl PangPetHome {
     /// prompts/ 目录（可编辑的提示词模板，见 prompt_template）
     pub fn prompts_dir(&self) -> PathBuf {
         self.root.join("prompts")
+    }
+
+    /// work/ 目录 — ACP Agent 的临时读写工作区。
+    /// 与 prompts/、config 等严格隔离，Agent 在此目录下创建/修改文件，
+    /// 不会污染配置与提示词目录。
+    pub fn work_dir(&self) -> PathBuf {
+        self.root.join("work")
     }
 
     /// 确保 ~/.pang-pet/prompts/acp_task.md 存在

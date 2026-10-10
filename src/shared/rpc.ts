@@ -282,7 +282,7 @@ export interface AcpPermissionOption {
 export interface AcpPermissionRequestEvent {
   run_id: number;
   /** ACP 请求 id，用于回传用户决策。 */
-  request_id: number;
+  request_id: string | number;
   /** 触发权限请求的工具名。 */
   title: string;
   options: AcpPermissionOption[];
@@ -429,7 +429,7 @@ export interface RpcRequests {
   acp_cancel: { params: { runId: number }; result: void };
   /** 回传用户对某个 ACP 权限请求的决策；optionId 为空表示拒绝/取消。 */
   acp_permission_respond: {
-    params: { requestId: number; optionId?: string | null };
+    params: { requestId: string | number; optionId?: string | null };
     result: void;
   };
 }

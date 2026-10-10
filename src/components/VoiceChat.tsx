@@ -88,6 +88,17 @@ function hasSpeechContent(text: string): boolean {
   return text.replace(/[\s\p{P}\p{S}]/gu, "").length > 0;
 }
 
+/**
+ * 判断识别文本是否仅由无意义的填充词/语气词组成。
+ * 去掉标点/空白后，若为「嗯」「啊」「哦」「呃」等单字或重复（最多 3 字），
+ * 视为无效语音消息，避免触发不必要的 AI 回复。
+ */
+function isFiller(text: string): boolean {
+  const cleaned = text.replace(/[\s\p{P}\p{S}]/gu, "");
+  if (cleaned.length === 0) return false;
+  return /^[嗯啊哦呃唔呵哈嘿哎呀哟唉嗨喂]{1,3}$/.test(cleaned);
+}
+
 /** 解析 Pang API 响应，并把服务端错误转换为可展示的异常。 */
 async function readApiResponse(response: Response) {
   const payload = await response.json();
@@ -192,6 +203,7 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
   /** 用户是否手动向上滚动查看历史（此时暂停自动滚到底） */
   const userScrollingUpRef = useRef(false);
   const statusCheckInFlight = useRef(false);
+  const listeningTogglePendingRef = useRef(false);
   const requestAbortRef = useRef<AbortController | null>(null);
   const latestServerTurnRef = useRef<{ key: string; turn: number } | null>(null);
   /** 最新一轮清空时服务端返回的 turn，用于按轮次边界屏蔽旧记录。 */
@@ -932,16 +944,16 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
         const text = payload.trim();
         // 先丢弃中间文本再发送：send 会清 partialText，若之后 flush 会把旧草稿复活
         discardPartial();
-        // 空串或纯标点（如「。」）视为噪声，直接忽略
-        if (hasSpeechContent(text)) void sendMessageRef.current(text);
+        // 空串、纯标点、或纯语气词（如「嗯。」）视为噪声，直接忽略
+        if (hasSpeechContent(text) && !isFiller(text)) void sendMessageRef.current(text);
       }),
       on("stt-final", (payload) => {
         const current = store.getState();
         if (current.suspended) return;
         const text = payload.trim();
         discardPartial();
-        // 空串或纯标点（如「。」）视为噪声，直接忽略
-        if (hasSpeechContent(text)) void sendMessageRef.current(text);
+        // 空串、纯标点、或纯语气词（如「嗯。」）视为噪声，直接忽略
+        if (hasSpeechContent(text) && !isFiller(text)) void sendMessageRef.current(text);
         else current.dispatch({ type: "speech_empty" });
         current.setIsListening(false);
       }),
@@ -1271,24 +1283,36 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
   };
 
   const toggleListening = async () => {
+    if (listeningTogglePendingRef.current) return;
+
     const current = store.getState();
+    const wasListening = current.isListening;
+    listeningTogglePendingRef.current = true;
     current.setError("");
+    // 后端停止时会等待识别模型收尾；先更新按钮，避免点击后长时间没有反馈。
+    current.setIsListening(!wasListening);
     try {
-      if (isListening) {
+      if (wasListening) {
         await call("stop_stt");
-        store.getState().setIsListening(false);
       } else {
         // 用户主动开麦：解除挂起并推进到 preparing
         current.dispatch({ type: "resume" });
         current.dispatch({ type: "wake" });
         discardPartial();
         await call("start_stt");
-        store.getState().setIsListening(true);
       }
     } catch (invokeError) {
-      store.getState().setError(
+      const latest = store.getState();
+      latest.setError(
         invokeError instanceof Error ? invokeError.message : String(invokeError),
       );
+      try {
+        latest.setIsListening((await call("get_audio_state")) === "listening");
+      } catch {
+        latest.setIsListening(wasListening);
+      }
+    } finally {
+      listeningTogglePendingRef.current = false;
     }
   };
 

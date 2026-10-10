@@ -769,9 +769,13 @@ async fn acp_run(
     }
 
     let work_dir = cwd.unwrap_or_else(|| {
-        std::env::current_dir()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_else(|_| ".".to_string())
+        app.try_state::<pang_pet_home::PangPetHome>()
+            .map(|home| home.work_dir().to_string_lossy().to_string())
+            .unwrap_or_else(|| {
+                std::env::current_dir()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_else(|_| ".".to_string())
+            })
     });
 
     // 任务提示词来自可编辑模板 ~/.pang-pet/prompts/acp_task.md（见 prompt_template）：
@@ -851,7 +855,7 @@ fn acp_cancel(state: tauri::State<'_, AcpState>, run_id: u64) -> Result<(), Stri
 #[tauri::command]
 fn acp_permission_respond(
     state: tauri::State<'_, AcpState>,
-    request_id: u64,
+    request_id: serde_json::Value,
     option_id: Option<String>,
 ) -> Result<(), String> {
     state.send_permission_decision(PermissionDecision {
@@ -1009,7 +1013,7 @@ async fn run_acp_task(
                     "acp:permission",
                     serde_json::json!({
                         "run_id": run_id,
-                        "request_id": request_id,
+                        "request_id": request_id.clone(),
                         "title": title,
                         "options": options,
                     }),

@@ -55,7 +55,7 @@ pub enum AcpEvent {
     /// 属于「Agent → Client 请求」事件的对外呈现，用户决策后经
     /// `acp_permission_respond` 命令回传（进程内通过 PermissionDecision 通道）。
     PermissionRequest {
-        request_id: u64,
+        request_id: Value,
         title: String,
         options: Vec<PermissionOption>,
     },
@@ -99,7 +99,7 @@ pub struct PermissionOption {
 #[derive(Debug, Clone)]
 pub struct PermissionDecision {
     /// 对应的 ACP 请求 id
-    pub request_id: u64,
+    pub request_id: Value,
     /// 选中的 optionId；None 表示取消
     pub option_id: Option<String>,
 }
@@ -767,9 +767,10 @@ async fn handle_agent_request(
     cancel_rx: &mut watch::Receiver<bool>,
     tx: &mpsc::UnboundedSender<AcpEvent>,
 ) {
-    let request_id = match msg.get("id").and_then(|v| v.as_u64()) {
-        Some(id) => id,
+    let request_id = match msg.get("id") {
+        Some(id @ (Value::Number(_) | Value::String(_))) => id.clone(),
         None => return,
+        Some(_) => return,
     };
     let method = msg.get("method").and_then(|v| v.as_str()).unwrap_or("");
     if method == "session/request_permission" {
@@ -790,7 +791,7 @@ async fn handle_agent_request(
 /// 3) 把选择结果写回 ACP。
 async fn handle_permission_request(
     stdin: &mut tokio::process::ChildStdin,
-    request_id: u64,
+    request_id: Value,
     msg: &Value,
     permission_rx: &mut mpsc::UnboundedReceiver<PermissionDecision>,
     cancel_rx: &mut watch::Receiver<bool>,
@@ -837,33 +838,33 @@ async fn handle_permission_request(
 
     // 没有可授权选项时直接取消，避免任务卡在未决状态。
     if options.is_empty() {
-        write_acp_line(stdin, &permission_response(request_id, None)).await;
+        write_acp_line(stdin, &permission_response(&request_id, None)).await;
         return;
     }
 
     let _ = tx.send(AcpEvent::PermissionRequest {
-        request_id,
+        request_id: request_id.clone(),
         title,
         options,
     });
 
     // 等待与该请求匹配的决策；取消信号或超时都按“取消”降级。
     let decision = wait_permission_decision(
-        request_id,
+        &request_id,
         permission_rx,
         cancel_rx,
         Duration::from_secs(PERMISSION_TIMEOUT_SECS),
     )
     .await;
 
-    write_acp_line(stdin, &permission_response(request_id, decision)).await;
+    write_acp_line(stdin, &permission_response(&request_id, decision)).await;
 }
 
 /// 等待指定权限请求的用户决策。
 /// - 仅消费与当前 request_id 匹配的决策；
 /// - 收到取消信号、通道关闭或超时都返回 None，调用方按“取消”处理。
 async fn wait_permission_decision(
-    request_id: u64,
+    request_id: &Value,
     permission_rx: &mut mpsc::UnboundedReceiver<PermissionDecision>,
     cancel_rx: &mut watch::Receiver<bool>,
     timeout_duration: Duration,
@@ -874,7 +875,7 @@ async fn wait_permission_decision(
                 _ = cancel_rx.changed() => break None,
                 received = permission_rx.recv() => {
                     match received {
-                        Some(dec) if dec.request_id == request_id => break dec.option_id,
+                        Some(dec) if &dec.request_id == request_id => break dec.option_id,
                         Some(_) => continue, // 其它请求的决策，继续等
                         None => break None,   // 通道关闭
                     }
@@ -887,7 +888,7 @@ async fn wait_permission_decision(
 }
 
 /// 组装权限请求的应答 JSON-RPC 消息（格式与语音侧 ACP 客户端一致）。
-fn permission_response(request_id: u64, option_id: Option<String>) -> Value {
+fn permission_response(request_id: &Value, option_id: Option<String>) -> Value {
     let outcome = match option_id {
         Some(option_id) => serde_json::json!({ "outcome": "selected", "optionId": option_id }),
         None => serde_json::json!({ "outcome": "cancelled" }),
@@ -1068,13 +1069,19 @@ mod tests {
     #[test]
     fn test_permission_response_shape() {
         // 选中某选项：result.outcome 为 selected + optionId
-        let selected = permission_response(9, Some("opt-1".to_string()));
+        let numeric_id = serde_json::json!(9);
+        let selected = permission_response(&numeric_id, Some("opt-1".to_string()));
         assert_eq!(selected["id"], 9);
         assert_eq!(selected["result"]["outcome"]["outcome"], "selected");
         assert_eq!(selected["result"]["outcome"]["optionId"], "opt-1");
 
+        // JSON-RPC 允许字符串 id，必须原样回传给 Agent。
+        let string_id = serde_json::json!("permission-uuid");
+        let selected = permission_response(&string_id, Some("opt-2".to_string()));
+        assert_eq!(selected["id"], "permission-uuid");
+
         // 取消：没有 optionId
-        let cancelled = permission_response(9, None);
+        let cancelled = permission_response(&numeric_id, None);
         assert_eq!(cancelled["result"]["outcome"]["outcome"], "cancelled");
         assert!(cancelled["result"]["outcome"].get("optionId").is_none());
     }
@@ -1083,9 +1090,10 @@ mod tests {
     async fn test_wait_permission_decision_times_out() {
         let (_permission_tx, mut permission_rx) = mpsc::unbounded_channel::<PermissionDecision>();
         let (_cancel_tx, mut cancel_rx) = watch::channel(false);
+        let request_id = serde_json::json!(42);
 
         let decision = wait_permission_decision(
-            42,
+            &request_id,
             &mut permission_rx,
             &mut cancel_rx,
             Duration::from_millis(20),
