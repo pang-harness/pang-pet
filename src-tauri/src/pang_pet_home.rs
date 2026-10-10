@@ -642,6 +642,8 @@ pub fn finish_pet_onboarding(
         let _ = win.show();
         let _ = win.set_always_on_top(true);
     }
+    crate::refresh_tray_menu(&app);
+    crate::switch_to_menu_bar_app(&app);
     Ok(())
 }
 

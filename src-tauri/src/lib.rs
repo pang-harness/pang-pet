@@ -217,10 +217,25 @@ fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
         win.show().map_err(|e| format!("显示主窗口失败: {e}"))?;
         refresh_tray_menu(&app);
+        // 桌面宠物窗口已就绪：从程序坞切到菜单栏驻留，Dock 不再显示。
+        switch_to_menu_bar_app(&app);
         Ok(())
     } else {
         Err("main 窗口不存在".into())
     }
+}
+
+/// macOS：将应用从 Dock 模式切换为菜单栏驻留（无 Dock 图标，仅托盘）。
+/// 仅在 macOS 上生效，其他平台无操作。
+pub(crate) fn switch_to_menu_bar_app(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::ActivationPolicy;
+        if let Err(e) = app.set_activation_policy(ActivationPolicy::Accessory) {
+            crate::plog!("[Pang] 切换菜单栏驻留失败: {e}");
+        }
+    }
+    let _ = app; // 非 macOS 平台忽略
 }
 
 /// 启用/停用宠物物理运动（重力漫游）
@@ -1391,7 +1406,9 @@ pub fn run() {
                     if let Some(win) = main_win {
                         if let Ok(false) = win.is_visible() {
                             if win.show().is_ok() {
-                                refresh_tray_menu(win.app_handle());
+                                let app_handle = win.app_handle();
+                                refresh_tray_menu(&app_handle);
+                                switch_to_menu_bar_app(&app_handle);
                             }
                             crate::plog!("[Pang] 主窗口前端就绪超时，已兜底显示");
                         }
@@ -1977,11 +1994,9 @@ pub(crate) fn refresh_tray_menu(app: &tauri::AppHandle) {
 }
 
 fn setup_tray(app: &mut tauri::App) -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        use tauri::ActivationPolicy;
-        app.set_activation_policy(ActivationPolicy::Accessory);
-    }
+    // 首次启动不立即隐藏 Dock 图标（ActivationPolicy::Accessory），
+    // 改为保持 Regular 模式让用户能从程序坞感知应用已启动。
+    // 切换逻辑收归 show_main_window（前端就绪后）与兜底定时器（超时后）。
 
     let (menu, clickthrough_item, toggle_visible_item) = build_tray_menu(app.handle())?;
 
