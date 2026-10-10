@@ -31,6 +31,7 @@ import { call, on } from "../shared/rpc";
 import { readSseStream } from "../shared/stream";
 import { useAcpAgent } from "../hooks/useAcpAgent";
 import { useServerUrl } from "../hooks/useServerUrl";
+import { useTypewriter } from "../hooks/useTypewriter";
 import {
   buildTraceTurn,
   latestTraceMessageId,
@@ -128,7 +129,7 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
   const store = useVoiceChatStore(createDefaultDeps(() => clientConfigRef.current));
   const state = useVoiceChatState(store);
   const {
-    messages,
+    messages: storeMessages,
     headOmitted,
     inputText,
     error,
@@ -147,6 +148,8 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
     partialText,
     showToolTrace,
   } = state;
+  /** 对 pending 状态的 assistant 消息应用打字机效果（30 字/秒）。 */
+  const messages = useTypewriter(storeMessages);
   /** 本轮是否正在产出（UI 决定按钮可用性）。 */
   const busy = isBusy(state);
 
@@ -288,7 +291,7 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
    * 流式切句器。把 ACP token 增量拼成"自然句"后推给后端 play_tts_chunk，
    * 让 TTS 边合成边播。规则：
    *   - 中英文句末标点（。！？；.!?;:）或换行即视为切分点
-   *   - 超过 35 字（约 4-5s 播报）仍未遇到句末，优先在逗号处切，否则硬切
+   *   - 超过 20 字（约 2-3s 播报）仍未遇到句末，优先在逗号处切，否则硬切
    *   - 都没有则缓存等待下一次 token
    * `flush=true` 时强制把剩余缓存送出（通常在 run complete/cancel 时）。
    */
@@ -307,12 +310,12 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
         remaining = remaining.slice(hardIdx + 1);
         continue;
       }
-      // 超过 35 字阈值时强制切割，确保首句延迟 ≤4-5s
-      const MAX_CHUNK = 35;
+      // 超过 20 字阈值时强制切割，确保首句延迟 ≤2-3s
+      const MAX_CHUNK = 20;
       if (remaining.length >= MAX_CHUNK) {
         // 优先从后往前找逗号/顿号，找不到则在 MAX_CHUNK 处切断
         let cut = MAX_CHUNK;
-        for (let i = MAX_CHUNK - 1; i >= 15; i--) {
+        for (let i = MAX_CHUNK - 1; i >= 10; i--) {
           if (softBreakers.test(remaining[i])) { cut = i + 1; break; }
         }
         chunks.push(remaining.slice(0, cut).trim());
@@ -1446,6 +1449,7 @@ export function VoiceChat({ onClose }: VoiceChatProps) {
                 </div>
                 <div className="vc-assistant-text">
                   {message.text || (message.pending ? "正在思考…" : "")}
+                  {message.pending && message.text ? <span className="vc-caret" /> : null}
                 </div>
 
                 {/* ACP 执行过程：按 Turn/Step 分段，工具调用渲染为独立卡片 */}
