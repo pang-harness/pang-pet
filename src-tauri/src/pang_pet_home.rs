@@ -592,6 +592,41 @@ impl PangPetHome {
     pub fn set_chat_show_tool_trace(&self, on: bool) -> Result<(), String> {
         self.patch_state("chat_show_tool_trace", serde_json::json!(on))
     }
+
+    /// 已读的版本更新亮点 ID 列表（state.json 持久化）。
+    ///
+    /// 与前端 `featureReminders.ts` 的 `SEEN_REMINDERS_KEY` 对应。
+    /// 当 localStorage 不可用时（Tauri WebView 数据被清理等），
+    /// 此文件级持久化作为兜底，确保每条亮点只提示一次。
+    pub fn seen_feature_reminders(&self) -> Vec<String> {
+        self.read_state()
+            .get("seen_feature_reminders")
+            .and_then(|value| value.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// 记录一条版本更新亮点为已读（幂等，不重复写入）。
+    ///
+    /// 写入 state.json 的 `seen_feature_reminders` 数组；
+    /// 最多保留最近 50 条，超出时丢弃最旧的。
+    pub fn mark_feature_reminder_seen(&self, id: &str) -> Result<(), String> {
+        let mut seen = self.seen_feature_reminders();
+        if seen.iter().any(|s| s == id) {
+            return Ok(()); // 幂等：已存在则不重复写入
+        }
+        seen.push(id.to_string());
+        const MAX_SEEN: usize = 50;
+        if seen.len() > MAX_SEEN {
+            seen = seen.split_off(seen.len() - MAX_SEEN);
+        }
+        self.patch_state("seen_feature_reminders", serde_json::json!(seen))
+    }
 }
 
 #[tauri::command]
@@ -846,6 +881,21 @@ pub fn apply_pet_config(
         skipped,
         config: read_pet_config(&home, &settings),
     })
+}
+
+/// 读取已读的版本更新亮点 ID 列表（供前端 featureReminders.ts 使用）。
+#[tauri::command]
+pub fn get_seen_feature_reminders(home: tauri::State<PangPetHome>) -> Vec<String> {
+    home.seen_feature_reminders()
+}
+
+/// 记录一条版本更新亮点为已读（幂等）。
+#[tauri::command]
+pub fn mark_feature_reminder_seen(
+    home: tauri::State<PangPetHome>,
+    id: String,
+) -> Result<(), String> {
+    home.mark_feature_reminder_seen(&id)
 }
 
 // ============================================================================

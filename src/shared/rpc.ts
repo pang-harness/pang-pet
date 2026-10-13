@@ -414,6 +414,10 @@ export interface RpcRequests {
   is_pet_onboarded: { params: NoParams; result: boolean };
   finish_pet_onboarding: { params: NoParams; result: void };
 
+  // ── 版本更新亮点已读状态 ──────────────────────────────────────
+  get_seen_feature_reminders: { params: NoParams; result: string[] };
+  mark_feature_reminder_seen: { params: { id: string }; result: void };
+
   // ── 桌宠配置云端同步 ────────────────────────────────────────
   get_pet_config: { params: NoParams; result: PetConfig };
   apply_pet_config: {

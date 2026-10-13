@@ -1215,6 +1215,8 @@ pub fn run() {
             pang_pet_home::apply_pet_config,
             pang_pet_home::is_pet_onboarded,
             pang_pet_home::finish_pet_onboarding,
+            pang_pet_home::get_seen_feature_reminders,
+            pang_pet_home::mark_feature_reminder_seen,
             acp_check_agent,
             acp_run,
             acp_cancel,

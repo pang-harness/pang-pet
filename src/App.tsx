@@ -12,9 +12,9 @@ import { Settings } from "./components/Settings";
 import { FeatureReminder } from "./components/FeatureReminder";
 import {
   FEATURE_REMINDERS,
-  markReminderSeen,
   nextUnseenReminder,
-  readSeenReminderIds,
+  readAllSeenReminderIds,
+  persistReminderSeen,
   resolveStorage,
   type FeatureReminder as FeatureReminderModel,
 } from "./core/featureReminders";
@@ -149,10 +149,10 @@ function PetView() {
   // ---- 版本更新亮点（What's New，一次性提示） ----
   const [pendingReminder, setPendingReminder] = useState<FeatureReminderModel | null>(null);
 
-  /** 用户确认后写入已读水位；写失败也只是下次再提示一次。 */
+  /** 用户确认后写入 localStorage + Tauri 文件双持久化；写失败也只是下次再提示一次。 */
   const dismissReminder = useCallback(() => {
     setPendingReminder((current) => {
-      if (current) markReminderSeen(resolveStorage(), current.id);
+      if (current) persistReminderSeen(resolveStorage(), current.id);
       return null;
     });
   }, []);
@@ -306,15 +306,24 @@ function PetView() {
   }, []);
 
   /**
-   * 更新亮点只在模型就绪后提示：未就绪时窗口被下载覆盖层占满，
-   * 此时弹卡片既看不清也点不到。每次启动最多提示一条，用户按发布
-   * 顺序逐条看到，避免一次糊一脸。
-   */
-  useEffect(() => {
-    if (modelsReady !== true) return;
-    const storage = resolveStorage();
-    setPendingReminder(nextUnseenReminder(FEATURE_REMINDERS, readSeenReminderIds(storage)));
-  }, [modelsReady]);
+	   * 更新亮点只在模型就绪后提示：未就绪时窗口被下载覆盖层占满，
+	   * 此时弹卡片既看不清也点不到。每次启动最多提示一条，用户按发布
+	   * 顺序逐条看到，避免一次糊一脸。
+	   *
+	   * 以 localStorage + Tauri 文件 state.json 双持久化确保只提示一次。
+	   */
+	  useEffect(() => {
+	    if (modelsReady !== true) return;
+	    let cancelled = false;
+	    const checkReminders = async () => {
+	      const storage = resolveStorage();
+	      const seenIds = await readAllSeenReminderIds(storage);
+	      if (cancelled) return;
+	      setPendingReminder(nextUnseenReminder(FEATURE_REMINDERS, seenIds));
+	    };
+	    checkReminders();
+	    return () => { cancelled = true; };
+	  }, [modelsReady]);
 
   // ---- P4-1: 启动时加载皮肤 ----
   useEffect(() => {
@@ -560,16 +569,33 @@ function PetView() {
   }, []);
 
   // ---- 拖拽 ----
-  const handleMouseDown = async (e: React.MouseEvent) => {
+  // Windows / Linux 上 startDragging() 会吞噬 click 事件，导致双击打不开聊天窗口。
+  // 改在 mousemove 超过阈值后才触发拖拽，短促点击不拦截，三端行为统一。
+  const dragState = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+  const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
-    await call("set_pet_motion_paused", { paused: true }).catch(() => {});
-    try {
-      await getCurrentWindow().startDragging();
-    } catch {
-      // ignore
-    } finally {
-      await call("set_pet_motion_paused", { paused: false }).catch(() => {});
-    }
+    dragState.current = { x: e.clientX, y: e.clientY, dragging: false };
+    const onMove = (ev: MouseEvent) => {
+      const state = dragState.current;
+      if (!state || state.dragging) return;
+      const dx = ev.clientX - state.x;
+      const dy = ev.clientY - state.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        state.dragging = true;
+        document.removeEventListener("mousemove", onMove);
+        call("set_pet_motion_paused", { paused: true }).catch(() => {});
+        getCurrentWindow().startDragging().finally(() => {
+          call("set_pet_motion_paused", { paused: false }).catch(() => {});
+        });
+      }
+    };
+    const onUp = () => {
+      dragState.current = null;
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp, { once: true });
   };
 
   // ---- 单击挥手 / 双击打开对话 ----

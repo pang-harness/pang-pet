@@ -7,8 +7,13 @@
  *   - 记录：`markReminderSeen()` 在用户确认后写入。
  * 这样即使写入失败（隐私模式 / 配额），后果也只是下次再提示一次，不会丢数据。
  *
- * 存储只依赖 `getItem` / `setItem`，便于单测注入假实现。
+ * 存储同时写入两处：
+ *   - localStorage（Web 端、Tauri 浏览器模式）
+ *   - Tauri 后端 state.json（桌宠端，文件级持久化，比 localStorage 更可靠）
+ * 读取时合并两处来源，任一有记录即视为已读。
  */
+
+import { isTauri } from "@tauri-apps/api/core";
 
 export interface FeatureReminder {
   /** 稳定 id：一旦发布不可复用，它就是「已读水位」的键。 */
@@ -192,4 +197,67 @@ export function nextUnseenReminder(
 ): FeatureReminder | null {
   const seen = new Set(seenIds);
   return reminders.find((reminder) => !seen.has(reminder.id)) ?? null;
+}
+
+// ============================================================================
+// Tauri 文件级持久化（比 localStorage 更可靠，兜底）
+// ============================================================================
+
+/**
+ * 从 Tauri 后端 state.json 读取已读 ID。
+ *
+ * 与 localStorage 的 `readSeenReminderIds` 并行使用，
+ * 读取时合并两处来源：任一有记录即视为已读。
+ */
+export async function readSeenReminderIdsFromFile(): Promise<string[]> {
+  if (!isTauri()) return [];
+  try {
+    const { call } = await import("../shared/rpc");
+    return (await call("get_seen_feature_reminders")) as string[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 将 ID 写入 Tauri 后端 state.json（幂等，不重复写入）。
+ *
+ * 与 localStorage 的 `markReminderSeen` 同时调用，
+ * 任一写入成功即可在下一次启动时阻止重复提示。
+ */
+export async function markReminderSeenToFile(id: string): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { call } = await import("../shared/rpc");
+    await call("mark_feature_reminder_seen", { id });
+  } catch {
+    // 写失败只影响「下次是否再提示」，不影响本次使用。
+  }
+}
+
+/**
+ * 合并 localStorage 与文件级持久化的已读 ID。
+ *
+ * 两处来源取并集，确保任一记录过的 ID 都不会重复提示。
+ */
+export async function readAllSeenReminderIds(
+  storage: ReminderStorage | null,
+): Promise<string[]> {
+  const localIds = readSeenReminderIds(storage);
+  const fileIds = await readSeenReminderIdsFromFile();
+  const merged = new Set([...localIds, ...fileIds]);
+  return [...merged];
+}
+
+/**
+ * 同时写入 localStorage 和 Tauri 文件级持久化。
+ *
+ * 任一失败不影响另一端，也不会抛异常阻断 UI。
+ */
+export async function persistReminderSeen(
+  storage: ReminderStorage | null,
+  id: string,
+): Promise<void> {
+  markReminderSeen(storage, id);
+  await markReminderSeenToFile(id);
 }
