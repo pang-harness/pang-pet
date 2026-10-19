@@ -578,8 +578,18 @@ fn build_engine_config(models_dir: &Path, engine: TtsEngine) -> Result<OfflineTt
 
     match engine {
         TtsEngine::Matcha => {
-            let matcha_dir = models_dir.join("matcha-icefall-zh-baker");
-            let vocos_dir = models_dir.join("vocos-22khz-univ");
+            let matcha_dir = crate::model_manager::resolve_model_path(
+                models_dir,
+                "matcha-icefall-zh-baker",
+                "matcha-icefall-zh-baker",
+            )
+            .ok_or_else(|| anyhow!("Matcha 模型目录不存在"))?;
+            let vocos_dir = crate::model_manager::resolve_model_path(
+                models_dir,
+                "vocos-22khz-univ",
+                "vocos-22khz-univ",
+            )
+            .ok_or_else(|| anyhow!("Vocos 模型目录不存在"))?;
             config.model.matcha = OfflineTtsMatchaModelConfig {
                 acoustic_model: Some(
                     matcha_dir
@@ -610,7 +620,12 @@ fn build_engine_config(models_dir: &Path, engine: TtsEngine) -> Result<OfflineTt
             ));
         }
         TtsEngine::Melo => {
-            let dir = models_dir.join("vits-melo-tts-zh_en");
+            let dir = crate::model_manager::resolve_model_path(
+                models_dir,
+                "vits-melo-tts-zh_en",
+                "vits-melo-tts-zh_en",
+            )
+            .ok_or_else(|| anyhow!("MeloTTS 模型目录不存在"))?;
             config.model.vits = OfflineTtsVitsModelConfig {
                 model: Some(dir.join("model.onnx").to_string_lossy().into_owned()),
                 lexicon: Some(dir.join("lexicon.txt").to_string_lossy().into_owned()),
@@ -629,7 +644,12 @@ fn build_engine_config(models_dir: &Path, engine: TtsEngine) -> Result<OfflineTt
         }
         TtsEngine::Piper => {
             // VITS-Piper（中文男声 huayan），用 espeak-ng 做音素化，无需 lexicon/fst。
-            let dir = models_dir.join("vits-piper-zh_CN-huayan-medium");
+            let dir = crate::model_manager::resolve_model_path(
+                models_dir,
+                "vits-piper-zh_CN-huayan-medium",
+                "vits-piper-zh_CN-huayan-medium",
+            )
+            .ok_or_else(|| anyhow!("Piper 模型目录不存在"))?;
             config.model.vits = OfflineTtsVitsModelConfig {
                 model: Some(
                     dir.join("zh_CN-huayan-medium.onnx")
@@ -724,7 +744,17 @@ mod tests {
 
     #[test]
     fn engine_configs_use_correct_model_paths() {
-        let root = Path::new("/fake/models");
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        // 创建各引擎所需的模型子目录（resolver 要求目录存在）
+        for dir in [
+            "matcha-icefall-zh-baker",
+            "vocos-22khz-univ",
+            "vits-melo-tts-zh_en",
+            "vits-piper-zh_CN-huayan-medium",
+        ] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
         for engine in [TtsEngine::Matcha, TtsEngine::Melo, TtsEngine::Piper] {
             let config = build_engine_config(root, engine).expect("应能装配引擎配置");
             match engine {

@@ -593,7 +593,7 @@ function ChatSection() {
   const requiredTtsDirs = ttsEngine === "matcha"
     ? ["matcha-icefall-zh-baker", "vocos-22khz-univ"]
     : ttsEngine === "piper" ? ["vits-piper-zh_CN-huayan-medium"] : ["vits-melo-tts-zh_en"];
-  const ttsModelsReady = requiredTtsDirs.every((dir) => ttsModels.some((m) => m.dirName === dir && m.ready));
+  const ttsModelsReady = requiredTtsDirs.every((dir) => ttsModels.some((m) => m.modelId === dir && m.ready));
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [chatSaving, setChatSaving] = useState(false);
@@ -687,7 +687,7 @@ function ChatSection() {
     try {
       if (!ttsModelsReady) {
         setTtsProgress("等待下载…");
-        const names = ttsModels.filter((m) => requiredTtsDirs.includes(m.dirName)).map((m) => m.name);
+        const names = ttsModels.filter((m) => requiredTtsDirs.includes(m.modelId)).map((m) => m.name);
         // 先订阅再发起下载，只展示当前所选模型的进度，避免混入后台 ASR 下载。
         unlisten = await on("model-download-progress", (p) => {
           if (!names.includes(p.modelName)) return;
@@ -699,7 +699,7 @@ function ChatSection() {
       }
       const models = await call("list_models");
       setTtsModels(models);
-      if (!requiredTtsDirs.every((dir) => models.some((m) => m.dirName === dir && m.ready))) {
+      if (!requiredTtsDirs.every((dir) => models.some((m) => m.modelId === dir && m.ready))) {
         throw new Error("所选模型尚未完整下载，请重试");
       }
       setTtsProgress("正在启用模型…");

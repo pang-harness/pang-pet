@@ -4,6 +4,7 @@ mod function_window;
 mod lan_transfer;
 mod logging;
 mod model_manager;
+mod model_manifest;
 mod pang_pet_home;
 mod pet_motion_engine;
 pub mod platform_compat;
@@ -557,6 +558,30 @@ async fn download_tts_models(app: tauri::AppHandle, engine: String) -> Result<()
     .map_err(|e| format!("{e:#}"))
 }
 
+/// 切换指定模型的活跃版本。
+#[tauri::command]
+fn switch_model_version(model_id: String, revision: String) -> Result<(), String> {
+    let root = model_manager::models_dir();
+    let mut manifest =
+        crate::model_manifest::load_manifest(&root).map_err(|e| format!("{e:#}"))?;
+    crate::model_manifest::switch_version(&mut manifest, &model_id, &revision)
+        .map_err(|e| format!("{e:#}"))?;
+    // 记录清单变更时间
+    manifest.updated_at = chrono::Utc::now().to_rfc3339();
+    crate::model_manifest::save_manifest(&root, &manifest)
+        .map_err(|e| format!("{e:#}"))
+}
+
+/// 获取指定模型的版本列表。
+#[tauri::command]
+fn get_model_versions(
+    model_id: String,
+) -> Result<Vec<crate::model_manifest::ModelRevisionInfo>, String> {
+    let root = model_manager::models_dir();
+    crate::model_manifest::get_model_revisions(&root, &model_id)
+        .map_err(|e| format!("{e:#}"))
+}
+
 /// 首次下载 KWS 后直接启用唤醒服务，避免下载完成重启打断安装引导。
 fn activate_wakeword_service(app: &tauri::AppHandle) -> anyhow::Result<()> {
     let settings = app.state::<wakeword_settings::WakewordSettings>();
@@ -568,7 +593,13 @@ fn activate_wakeword_service(app: &tauri::AppHandle) -> anyhow::Result<()> {
         let config = settings.load()?;
         let keywords =
             wakeword_settings::keyword_line(&config.phrase, config.score, config.threshold)?;
-        let dir = model_manager::models_dir().join("sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20");
+        let root = model_manager::models_dir();
+        let dir = model_manager::resolve_model_path(
+            &root,
+            "sherpa-onnx-kws-zipformer-zh-en-3M",
+            "sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20",
+        )
+        .ok_or_else(|| anyhow!("KWS 模型目录不存在"))?;
         wakeword_settings::validate_tokens(&keywords, &dir.join("tokens.txt"))?;
         let service = WakewordService::new(
             app.clone(),
@@ -1186,6 +1217,8 @@ pub fn run() {
             download_models,
             download_tts_models,
             list_models,
+            switch_model_version,
+            get_model_versions,
             wakeword_settings::get_wakeword_config,
             wakeword_settings::set_wakeword_config,
             open_function_window,
@@ -1242,10 +1275,13 @@ pub fn run() {
             app.manage(pang_pet_home);
             app.manage(skin_manager);
 
-            let kws_model_dir = model_root
-                .join("sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20")
-                .to_string_lossy()
-                .to_string();
+            let kws_model_dir = model_manager::resolve_model_path(
+                &model_root,
+                "sherpa-onnx-kws-zipformer-zh-en-3M",
+                "sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20",
+            )
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
             let ww_settings = wakeword_settings::WakewordSettings::new(
                 &pang_pet_root,
                 wakeword_settings::DEFAULT_USER_ID,
@@ -1258,14 +1294,20 @@ pub fn run() {
             );
             let (ww_score, ww_threshold) = (ww_config.score, ww_config.threshold);
             app.manage(ww_settings);
-            let streaming_model_dir = model_root
-                .join("sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30")
-                .to_string_lossy()
-                .to_string();
-            let refinement_model_dir = model_root
-                .join("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17")
-                .to_string_lossy()
-                .to_string();
+            let streaming_model_dir = model_manager::resolve_model_path(
+                &model_root,
+                "sherpa-onnx-streaming-zipformer-zh-int8",
+                "sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30",
+            )
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+            let refinement_model_dir = model_manager::resolve_model_path(
+                &model_root,
+                "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8",
+                "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+            )
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
 
             // ------ 初始化音频状态服务（无论模型是否就绪都创建） ------
             let audio_service = AudioInputService::new(app.handle().clone());

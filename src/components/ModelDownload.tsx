@@ -268,7 +268,7 @@ function StepsList({
         const p = steps[globalIndex];
         const state = stepState(p);
         return (
-          <li key={m.dirName} className={`md-step md-step-${state}`}>
+          <li key={m.modelId} className={`md-step md-step-${state}`}>
             <span className="md-step-icon">
               {state === "done" ? (
                 <Check size={15} strokeWidth={2.6} />

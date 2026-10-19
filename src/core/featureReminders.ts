@@ -131,6 +131,15 @@ export const FEATURE_REMINDERS: FeatureReminder[] = [
     ],
     version: "0.1.5",
   },
+  {
+    id: "2026-10-19-model-manifest",
+    title: "模型不再重复下载",
+    bullets: [
+      "本地模型改用版本化目录，升级后直接复用已下载模型",
+      "模型版本与文件清单记录在 manifest.json，来源可追溯",
+    ],
+    version: "0.1.6",
+  },
 ];
 
 export const SEEN_REMINDERS_KEY = "pang.seen-feature-reminders";

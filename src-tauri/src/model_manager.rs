@@ -4,8 +4,9 @@
 use crate::pang_pet_home::PangPetHome;
 use anyhow::{anyhow, Context, Result};
 use bzip2::read::BzDecoder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -32,7 +33,7 @@ pub struct ModelDownloadProgress {
 // ---------------------------------------------------------------------------
 
 /// 模型分组：决定下载优先级与启动校验范围。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ModelGroup {
     /// 启动必需：仅关键词唤醒模型（KWS），首次引导下载的唯一必选项。
@@ -60,7 +61,73 @@ struct ModelInfo {
     sha256: Option<&'static str>,
 }
 
-/// 语音链路所需的全部 Sherpa-ONNX 模型（分组见 [`ModelGroup`]）。
+/// 代码内置的模型目录（轻量版，不含 URL/SHA256）。
+/// URL 和文件清单由 manifest.json 管理，首次下载时从 MODELS 读取。
+struct ModelCatalogEntry {
+    model_id: &'static str,
+    name: &'static str,
+    group: ModelGroup,
+    /// 期望的版本号（格式: <上游版本>-r<Pang修订号>）
+    expected_version: &'static str,
+    /// 该模型要求的桌宠最低版本
+    min_pang_pet_version: &'static str,
+}
+
+/// 语音链路所需的全部 Sherpa-ONNX 模型目录。
+const CATALOG: &[ModelCatalogEntry] = &[
+    ModelCatalogEntry {
+        model_id: "sherpa-onnx-kws-zipformer-zh-en-3M",
+        name: "关键词唤醒模型",
+        group: ModelGroup::Startup,
+        expected_version: "2025-12-20-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "sherpa-onnx-streaming-zipformer-zh-int8",
+        name: "流式语音识别模型",
+        group: ModelGroup::Core,
+        expected_version: "2025-06-30-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8",
+        name: "语音纠错模型",
+        group: ModelGroup::Core,
+        expected_version: "2024-07-17-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "matcha-icefall-zh-baker",
+        name: "TTS 语音生成模型 (Matcha)",
+        group: ModelGroup::Optional,
+        expected_version: "upstream-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "vits-melo-tts-zh_en",
+        name: "TTS 语音生成模型 (MeloTTS·中英混读)",
+        group: ModelGroup::Tts,
+        expected_version: "upstream-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "vocos-22khz-univ",
+        name: "TTS 声码器 (Vocos)",
+        group: ModelGroup::Optional,
+        expected_version: "upstream-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+    ModelCatalogEntry {
+        model_id: "vits-piper-zh_CN-huayan-medium",
+        name: "TTS 语音生成模型 (VITS-Piper·中文男声)",
+        group: ModelGroup::Optional,
+        expected_version: "upstream-r1",
+        min_pang_pet_version: "0.1.0",
+    },
+];
+
+/// 语音链路所需的全部 Sherpa-ONNX 模型下载信息（URL、SHA256、文件清单）。
+/// 用于首次下载：下载成功后将通过 manifest.json 管理，后续不再依赖此数组。
 const MODELS: &[ModelInfo] = &[
     ModelInfo {
         name: "关键词唤醒模型",
@@ -162,6 +229,53 @@ const MODELS: &[ModelInfo] = &[
 // 公共接口
 // ---------------------------------------------------------------------------
 
+/// map dir_name → model_id，供下载后写入 manifest
+fn model_id_for_dir(dir_name: &str) -> Option<&'static str> {
+    CATALOG.iter().find_map(|c| {
+        if dir_name.starts_with(c.model_id) {
+            Some(c.model_id)
+        } else {
+            None
+        }
+    })
+}
+
+/// 根据 dir_name 查找对应的 CATALOG 条目
+fn catalog_entry_for_dir(dir_name: &str) -> Option<&'static ModelCatalogEntry> {
+    model_id_for_dir(dir_name).and_then(|id| CATALOG.iter().find(|c| c.model_id == id))
+}
+
+/// 按 model_id 查展示名称，供 manifest 兜底条目使用。
+pub(crate) fn catalog_model_name(model_id: &str) -> Option<&'static str> {
+    CATALOG
+        .iter()
+        .find(|c| c.model_id == model_id)
+        .map(|c| c.name)
+}
+
+/// 解析 expected_version 为 (upstream_version, pang_revision)
+fn parse_expected_version(expected: &str) -> (&str, u32) {
+    expected
+        .rsplit_once("-r")
+        .map(|(upstream, rev)| (upstream, rev.parse::<u32>().unwrap_or(1)))
+        .unwrap_or((expected, 1))
+}
+
+/// 解析模型目录路径：优先从 manifest 获取活跃版本路径，不存在时回退到旧版 dir_name。
+///
+/// 兼容存量用户（manifest 未生成或模型尚未注册到 manifest）。
+pub fn resolve_model_path(root: &Path, model_id: &str, fallback_dir: &str) -> Option<PathBuf> {
+    if let Some(path) = crate::model_manifest::get_active_path(root, model_id) {
+        return Some(path);
+    }
+    let legacy = root.join(fallback_dir);
+    if legacy.is_dir() {
+        Some(legacy)
+    } else {
+        None
+    }
+}
+
 /// 获取模型根目录
 ///
 /// debug 构建：使用 `src-tauri/sherpa-models/`（方便本地开发）
@@ -245,23 +359,35 @@ pub fn startup_models_ready() -> bool {
 pub struct ModelStatus {
     pub name: String,
     pub group: ModelGroup,
-    pub dir_name: String,
+    pub model_id: String,
+    pub active_version: String,
     pub ready: bool,
     /// 必填文件累计字节数，前端可据此估算体积。
     pub size_bytes: u64,
 }
 
 /// 列出全部模型及其就绪状态（供前端按分组渲染下载面板）。
+/// 优先从 manifest.json 读取，找不到则从 MODELS 数组兜底。
 pub fn list_models() -> Vec<ModelStatus> {
     let root = models_dir();
+    if let Ok(manifest) = crate::model_manifest::load_manifest(&root) {
+        if !manifest.models.is_empty() {
+            return crate::model_manifest::list_models_from_manifest(&root);
+        }
+    }
+    // 兜底：从 MODELS 数组构建（兼容未生成 manifest 的存量用户）
     MODELS
         .iter()
-        .map(|m| ModelStatus {
-            name: m.name.to_string(),
-            group: m.group,
-            dir_name: m.dir_name.to_string(),
-            ready: model_ready_fast(&root, m),
-            size_bytes: m.required_files.iter().map(|(_, size, _)| *size).sum(),
+        .map(|m| {
+            let model_id = model_id_for_dir(m.dir_name).unwrap_or(m.dir_name);
+            ModelStatus {
+                name: m.name.to_string(),
+                group: m.group,
+                model_id: model_id.to_string(),
+                active_version: String::new(),
+                ready: model_ready_fast(&root, m),
+                size_bytes: m.required_files.iter().map(|(_, size, _)| *size).sum(),
+            }
         })
         .collect()
 }
@@ -388,9 +514,18 @@ const READY_MARK: &str = ".pang-ready";
 
 /// 快速判定单个模型是否可用：优先信任 `.pang-ready` 标记，仅比对文件长度。
 ///
+/// 先通过 manifest 检查（已迁移到分层目录的模型），再回退到旧版 dir_name 目录。
 /// 标记不存在或长度不符时，回退到 [`model_ready_full`]（长度 + SHA256），
 /// 校验通过后顺手补写标记，让下一次启动走快路径。
 fn model_ready_fast(root: &Path, model: &ModelInfo) -> bool {
+    // 优先检查 manifest 管理的路径
+    if let Some(model_id) = model_id_for_dir(model.dir_name) {
+        if crate::model_manifest::is_model_ready(root, model_id) {
+            return true;
+        }
+    }
+
+    // 回退到旧版 dir_name 路径
     let dir = root.join(model.dir_name);
     let mark_path = dir.join(READY_MARK);
 
@@ -557,8 +692,104 @@ fn download_and_extract_once(
         deploy_single_file(&tarball_path, root, model)?;
     }
 
+    // ---------- 注册到 manifest ----------
+    let _ = register_downloaded_model(root, model);
+
     // ---------- 完成 ----------
     emit_progress(app, model.name, index, total, "done", 1.0, None);
+    Ok(())
+}
+
+/// 下载成功后将模型注册到 manifest.json：
+/// - 将文件从旧版 dir_name 目录迁移到 `<model_id>/<revision>/` 分层结构
+/// - 写入 manifest 条目并标记 verified
+///
+/// 不影响下载流程主路径：失败时仅记日志，不中断。
+fn register_downloaded_model(root: &Path, model: &ModelInfo) -> Result<()> {
+    let Some(catalog) = catalog_entry_for_dir(model.dir_name) else {
+        return Ok(());
+    };
+
+    let (upstream_version, pang_revision) = parse_expected_version(catalog.expected_version);
+    let revision_tag = format!("{}-r{}", upstream_version, pang_revision);
+
+    let files: Vec<crate::model_manifest::FileEntry> = model
+        .required_files
+        .iter()
+        .map(|(name, size, sha)| crate::model_manifest::FileEntry {
+            path: name.to_string(),
+            size: *size,
+            sha256: sha.to_string(),
+        })
+        .collect();
+
+    let revision = crate::model_manifest::Revision {
+        pang_revision,
+        upstream_version: upstream_version.to_string(),
+        downloaded_at: String::new(),
+        archive_sha256: model.sha256.map(|s| s.to_string()),
+        files,
+        compatibility: crate::model_manifest::Compatibility {
+            pang_pet_min: catalog.min_pang_pet_version.to_string(),
+            ..Default::default()
+        },
+        status: "active".to_string(),
+        verified: true,
+        pinned: false,
+    };
+
+    // 迁移文件：旧版 dir_name → <model_id>/<revision>/
+    let old_dir = root.join(model.dir_name);
+    let new_dir = root.join(catalog.model_id).join(&revision_tag);
+    if old_dir.is_dir() && !new_dir.is_dir() {
+        if let Some(parent) = new_dir.parent() {
+            fs::create_dir_all(parent).ok();
+        }
+        if fs::rename(&old_dir, &new_dir).is_err() {
+            // rename 跨设备失败时退化为递归复制
+            if let Err(e) = copy_dir_all(&old_dir, &new_dir) {
+                crate::plog!("[model] manifest 注册: 复制模型文件失败 {}: {}", catalog.model_id, e);
+                return Ok(());
+            }
+            let _ = fs::remove_dir_all(&old_dir);
+        }
+    }
+
+    let mut manifest = crate::model_manifest::load_manifest(root).unwrap_or_default();
+
+    // 确保 model entry 存在
+    manifest
+        .models
+        .entry(catalog.model_id.to_string())
+        .or_insert_with(|| crate::model_manifest::ModelEntry {
+            name: model.name.to_string(),
+            group: model.group,
+            source: crate::model_manifest::ModelSource {
+                url: model.url.to_string(),
+                source_type: "github-release".to_string(),
+                release_tag: String::new(),
+            },
+            active: String::new(),
+            revisions: HashMap::new(),
+        });
+
+    if let Err(e) = crate::model_manifest::register_revision(
+        root,
+        &mut manifest,
+        catalog.model_id,
+        revision,
+    ) {
+        crate::plog!("[model] manifest 注册失败 {}: {}", catalog.model_id, e);
+        return Ok(());
+    }
+
+    // 记录清单变更时间
+    manifest.updated_at = chrono::Utc::now().to_rfc3339();
+
+    if let Err(e) = crate::model_manifest::save_manifest(root, &manifest) {
+        crate::plog!("[model] manifest 保存失败: {}", e);
+    }
+
     Ok(())
 }
 

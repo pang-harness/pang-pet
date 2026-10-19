@@ -1,6 +1,6 @@
 [package]
 name = "pet"
-version = "0.1.5"
+version = "0.1.6"
 description = "Pang Pet - A cute desktop pet"
 authors = ["you"]
 edition = "2021"

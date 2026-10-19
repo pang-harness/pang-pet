@@ -94,9 +94,20 @@ export type ModelGroup = "startup" | "core" | "tts" | "optional";
 export interface ModelStatus {
   name: string;
   group: ModelGroup;
-  dirName: string;
+  modelId: string;
+  activeVersion: string;
   ready: boolean;
   sizeBytes: number;
+}
+
+/** 模型版本信息（Rust `ModelRevisionInfo`，camelCase）。 */
+export interface ModelRevisionInfo {
+  revision: string;
+  upstreamVersion: string;
+  downloadedAt: string;
+  status: string;
+  verified: boolean;
+  pinned: boolean;
 }
 
 /** 模型下载进度事件（Rust `ModelDownloadProgress`，camelCase）。 */
@@ -374,6 +385,11 @@ export interface RpcRequests {
   list_models: { params: NoParams; result: ModelStatus[] };
   download_models: { params: { group?: ModelGroup | null } | undefined; result: void };
   download_tts_models: { params: { engine: string }; result: void };
+  switch_model_version: { params: { modelId: string; revision: string }; result: void };
+  get_model_versions: {
+    params: { modelId: string };
+    result: ModelRevisionInfo[];
+  };
 
   // ── 唤醒词 ──────────────────────────────────────────────────
   get_wakeword_config: { params: NoParams; result: WakewordConfig };
