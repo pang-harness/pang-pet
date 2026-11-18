@@ -2,6 +2,8 @@
 
 当前版本：**0.1.6**
 
+> 本仓库原为 Pang 主仓的 `pet/` 子目录，2026-11-18 拆分为独立仓库维护，Git 提交历史已保留。
+
 ## 功能特性
 
 ### 桌宠交互
@@ -45,12 +47,12 @@ mkdir -p ~/.pang-pet/pets/downloaded
 
 ## 编译与预览
 
-以下命令在 `pet` 目录下执行。请先安装 Node.js、npm 和 Rust；macOS 编译还需要 Xcode Command Line Tools（可运行 `xcode-select --install` 安装）。
+以下命令在本仓库根目录执行。请先安装 Node.js、npm 和 Rust；macOS 编译还需要 Xcode Command Line Tools（可运行 `xcode-select --install` 安装）。
 
 首次使用先安装前端依赖：
 
 ```bash
-cd /你的项目路径/pang/pet
+cd /你的项目路径/pang-pet
 npm install
 ```
 
@@ -71,7 +73,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 也可以直接一条命令启动（含路径与 PATH）：
 
 ```bash
-cd /你的项目路径/pang/pet && PATH="$HOME/.cargo/bin:$PATH" npm run tauri dev
+cd /你的项目路径/pang-pet && PATH="$HOME/.cargo/bin:$PATH" npm run tauri dev
 ```
 
 ### 编译与打包

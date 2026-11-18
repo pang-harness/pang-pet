@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 本机调试软链接（指向 ~/.pang-pet/sherpa-models，各机器路径不同不应入库）
+src-tauri/sherpa-models
